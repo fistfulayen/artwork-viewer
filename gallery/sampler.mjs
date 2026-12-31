@@ -26,22 +26,32 @@ export async function sampler({ editions, sets }, get = publicJson, request = fe
   const groups = await get('/api/groups?public=1');
   const items = [];
   for (const entry of editions) {
-    const { slug, show, artist, title, sha256 } = entry;
+    const { slug, show, artist, title, sha256, type, chain, format } = entry;
     const group = groups.find((g) => g.slug === show);
     const mismatch = new GalleryError(
       'Public edition changed or unavailable. Check ' + entry.id + ' before rebuilding.',
     );
     if (!group?.holdingIds.includes(slug.replace('-', ':').toLowerCase())) throw mismatch;
     const { track, originalHash } = await resolveEdition(entry, get);
-    if (!track?.identity || track.type !== 'generative' || originalHash !== sha256) throw mismatch;
-    const { chain, contract: address, tokenId } = track.identity;
+    // The same URL can be reclassified as a preview. Pin the medium as well
+    // as the source, including for opaque CDN addresses without extensions.
+    if (
+      !track?.identity ||
+      track.identity.chain !== chain ||
+      track.type !== type ||
+      originalHash !== sha256 ||
+      (entry.documentHash && type !== 'generative')
+    )
+      throw mismatch;
+    const { contract: address, tokenId } = track.identity;
     const source = entry.documentHash
       ? await generatorDocument(track, entry.documentHash, request)
       : track.source;
     items.push({
       title,
       artist,
-      type: track.type,
+      type,
+      format,
       source,
       ...(entry.documentHash ? { original: track.source } : {}),
       provenance: { contract: { chain, address, tokenId } },

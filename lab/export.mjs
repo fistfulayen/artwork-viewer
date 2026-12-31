@@ -3,7 +3,7 @@ import { shell } from './shell.mjs';
 import { notices } from './notices.mjs';
 
 // Offline builds retain the deterministic test inputs. The published lab
-// opens the same four editions as the gallery, with artist credits intact.
+// opens the same opening mix as the gallery, with artist credits intact.
 let html = await shell();
 if (process.argv.includes('--hedvigian')) {
   const { sampler } = await import('../gallery/sampler.mjs');

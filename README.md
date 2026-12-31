@@ -26,11 +26,15 @@ So here it is. **Use it.** When you find the next weird thing we haven’t thoug
 
 I have a lot of art I haven’t seen in a while. I’d like to put some of it on after dinner. I’d also like to finish dinner before I have to learn anything else about IPFS.
 
-Start with [On Rotation](https://fistfulayen.github.io/artwork-viewer/gallery/). Four pieces from our collection. Kim Asendorf’s *Alternate 166v1*, Andreas Gysin’s *Meltdown #2*, Harm van den Dorpel’s *Stained Unravel, Spring* and Kazuhiro Tanimoto’s *Memories of Digital Data #211*. Let *Spring* run a bit. Then go forward one and come back. Yes, I want the Back button to work, too.
+[**On Rotation**](https://fistfulayen.github.io/artwork-viewer/gallery/) starts with Kim Asendorf and goes straight to Sir Mix-A-Lot at Dick’s Drive-In. I’ve waited a long time to put those two on the same bill. Follow the yellow pipe in greweb’s *Plottable Pipes*, check the time with Alexis André, then tap Kazuhiro Tanimoto’s sunset for sound.
 
-Five more short sets from [Hedvigian](https://www.hedvigian.com/). Pick a side.
+Three more eight-track mixes from [our collection](https://www.hedvigian.com/).
 
-[Kim Asendorf](https://fistfulayen.github.io/artwork-viewer/gallery/#kim-asendorf) · [Andreas Gysin](https://fistfulayen.github.io/artwork-viewer/gallery/#andreas-gysin) · [Art Blocks Curated](https://fistfulayen.github.io/artwork-viewer/gallery/#artblocks-curated) · [Harm van den Dorpel](https://fistfulayen.github.io/artwork-viewer/gallery/#harm-van-den-dorpel) · [Casey REAS](https://fistfulayen.github.io/artwork-viewer/gallery/#casey-reas)
+- [**After Hours**](https://fistfulayen.github.io/artwork-viewer/gallery/#after-hours) — Matt Kane’s moon, Johnny Cash in headphones and a pair of typography experiments. One runs in your browser. The other is a movie. Try pausing it.
+- [**Sound Check**](https://fistfulayen.github.io/artwork-viewer/gallery/#sound-check) — Black Flag get the room to themselves. Then Kamau Kamau and Ian Wright paint the audience in, one person at a time.
+- [**At Home**](https://fistfulayen.github.io/artwork-viewer/gallery/#at-home) — Look at the floor tiles in Jean-Claude Deutsch’s photo of Serge Gainsbourg and Jane Birkin. Hit Previous. There’s the transition.
+
+Each mix has a photograph, a video, an fxhash piece and programs you can play with. [What to look for as you go](docs/gallery.md#how-to-watch-the-four-mixes).
 
 Heart two pieces, hit **My mix** and **Save gallery**. Open the file you just made. Or download a whole playlist as JSON and load it in [Playback Lab](https://fistfulayen.github.io/artwork-viewer/). The artists retain their rights to their work.
 

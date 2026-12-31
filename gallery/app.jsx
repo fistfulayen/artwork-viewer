@@ -82,7 +82,16 @@ function Sleeve() {
   );
 }
 function currentSet() {
-  return sets?.find((s) => s.id === location.hash.slice(1)) ?? sets?.[0];
+  const id = location.hash.slice(1);
+  // Keep the original artist links pointing at a mix featuring that artist.
+  const legacy = new Map([
+    ['kim-asendorf', 'on-rotation'],
+    ['andreas-gysin', 'after-hours'],
+    ['artblocks-curated', 'after-hours'],
+    ['casey-reas', 'sound-check'],
+    ['harm-van-den-dorpel', 'at-home'],
+  ]);
+  return sets?.find((s) => s.id === (legacy.get(id) ?? id)) ?? sets?.[0];
 }
 
 function Playlists({ active }) {
@@ -249,7 +258,7 @@ function Player({ queue, start, back, star }) {
         <div className="track">
           <strong>{item.title}</strong>
           <small>
-            {[credit(item), item.hedvigian && evidence === 'Frame only' ? null : evidence]
+            {[credit(item), item.format, item.hedvigian && evidence === 'Frame only' ? null : evidence]
               .filter(Boolean)
               .join(' · ')}
           </small>
@@ -312,6 +321,7 @@ function Gallery() {
       ref?.address,
       ref?.tokenId,
       labels[item.type],
+      item.format,
     ]
       .join(' ')
       .toLowerCase()
@@ -418,7 +428,7 @@ function Gallery() {
                         .join(' · ')}
                     </small>
                   </span>
-                  {!active && <small>{labels[item.type]}</small>}
+                  <small className="medium">{item.format || labels[item.type]}</small>
                 </button>
                 <ArtworkLink item={item} />
                 {star(i)}
