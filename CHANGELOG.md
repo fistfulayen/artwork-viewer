@@ -1,5 +1,12 @@
 # Release history
 
+## 0.4.0
+
+- Make a local gallery from public Ethereum, Base and Tezos addresses or a direct-source playlist. Use the standalone Node CLI or the new Make an Art Gallery skill.
+- Choose works before playback, build a mix, shuffle, rotate on a timer and save just your picks as HTML or Playback Lab JSON.
+- Run a resumable audit of the published Hedvigian collection with `npm run hedvigian`. See [the collection guide](docs/hedvigian.md).
+- The React API and evidence labels are unchanged from 0.2.0-rc.2. The gallery builder is a separate download. This release adds no physical GPU certification.
+
 ## 0.2.0-rc.2
 
 - Require Chromium's OS sandbox in the CLI. Keep the opaque iframe policy and separate the automation build from the public demo.

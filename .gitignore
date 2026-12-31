@@ -9,3 +9,7 @@ site/
 local-check.json
 private-check.json
 /studies.json
+
+# Personal gallery output
+/*.html
+/gallery-output/

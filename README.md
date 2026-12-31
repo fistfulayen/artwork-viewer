@@ -4,7 +4,7 @@
 
 I spent a good chunk of my career trying to get music to play on the Internet. Having apparently learned absolutely nothing from that experience, I started collecting software as art.
 
-**[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Download the lab, React package or skill](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.2.0-rc.2) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
+**[Make a gallery](https://fistfulayen.github.io/artwork-viewer/gallery/)** · **[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Downloads](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.4.0) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
 
 [Hedvig and I](https://www.hedvigian.com/) live with a lot of this work. I think of some of Kim Asendorf’s pieces the way I think of a record I didn’t quite get the first time I heard it. Somewhere along the way I went from “I don’t get it” to “Can we put that one on again?”
 
@@ -24,6 +24,18 @@ So here it is. **Use it.** When you find the next weird thing we haven’t thoug
 
 [![Playback Lab showing the included moving canvas example](docs/playback-lab.png)](https://fistfulayen.github.io/artwork-viewer/)
 
+## Make me a mixtape
+
+I have a lot of art I haven’t seen in a while. I’d like to put some of it on after dinner. I’d also like to finish dinner before I have to learn anything else about IPFS.
+
+[Try the four-work sampler](https://fistfulayen.github.io/artwork-viewer/gallery/). Heart two pieces, hit **My mix** and **Save gallery**. Open the file you just made.
+
+To do that with your own collection, give your coding agent this prompt with your public addresses.
+
+> Use the [Make an Art Gallery skill](https://github.com/fistfulayen/artwork-viewer/blob/v0.4.0/skills/make-art-gallery/SKILL.md) to make me a private gallery called “After Hours”. Combine these public wallets, keep one copy of each edition and give me an HTML file I can open and shuffle. My addresses are …
+
+No signing. Tezos works without a key. Ethereum and Base use an Alchemy key set locally or a playlist your agent already has. Keep credentials out of chat. The file starts with a list so you can pick works you trust. [How it works, privacy and the command line](docs/gallery.md).
+
 ## Start here
 
 | I want to… | First step |
@@ -34,9 +46,9 @@ So here it is. **Use it.** When you find the next weird thing we haven’t thoug
 | Embed the player | [Use the React component](#use-from-react). React and React DOM are its only runtime dependencies. |
 | Contribute a case | [Reduce it to a synthetic example](CONTRIBUTING.md) and add a failing test. |
 
-**The current release candidate is 0.2.0-rc.2.** The gallery harness lives on [main](https://github.com/fistfulayen/artwork-viewer/tree/main). The hosted demo tracks the latest preview. The CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
+**Version 0.4.0** adds the portable gallery builder. The playback audit CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
 
-[What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Changes since RC1](CHANGELOG.md)
+[What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Release notes](CHANGELOG.md)
 
 ## First audit
 
@@ -57,7 +69,7 @@ Run `npm run build:lab` for a single HTML file at `site/index.html`. The interac
 
 ## Take it for a spin through our collection
 
-After the [first audit](#first-audit), try this from the latest [source checkout](https://github.com/fistfulayen/artwork-viewer). The gallery harness was added after the RC2 archives.
+After the [first audit](#first-audit), try this from the latest [source checkout](https://github.com/fistfulayen/artwork-viewer).
 
 These commands use [Hedvigian](https://www.hedvigian.com/) online. Playback executes third-party art. Use an isolated machine and check the [network permissions, report format and resume rules](docs/hedvigian.md) first. Keep reports out of Git. The repository ships no collection artwork.
 
@@ -120,7 +132,7 @@ Exit 1 signals unresolved errors, inconclusive or skipped items. With `--require
 
 ## Use from React
 
-Run `npm pack` in the standalone checkout. In your React 19 project, run `npm install /path/to/hedvigian-artwork-viewer-0.2.0-rc.2.tgz`. Import the stylesheet once and give the parent a definite size.
+Run `npm pack` in the standalone checkout. In your React 19 project, run `npm install /path/to/hedvigian-artwork-viewer-0.4.0.tgz`. Import the stylesheet once and give the parent a definite size.
 
 ```tsx
 import { OnChainArtworkViewer } from '@hedvigian/artwork-viewer';
