@@ -20,7 +20,7 @@ Open the demo and use Next to switch from Phase drift to Eccentric circles. The 
 
 ## Develop locally
 
-Use Node 22.12+ with npm in the standalone checkout.
+Use Node 22.12+ with npm in the standalone checkout. The development branch requires Chromium's OS sandbox for tests and audits. See the [trust boundaries](docs/design.md#trust-boundaries) before opening unfamiliar files.
 
 ```sh
 npm ci
@@ -91,6 +91,8 @@ export function Work({ direct }: { direct: string }) {
   );
 }
 ```
+
+Keep transport settings under application control. Treat `onReady` as a load signal for the original. `onEvidence` distinguishes a frame load, a frame message, an image, a video and an optional poster. A poster can never trigger `onReady`. Motion and sound require separate checks.
 
 See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19. Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root. Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
 
