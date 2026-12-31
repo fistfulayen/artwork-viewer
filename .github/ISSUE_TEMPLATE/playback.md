@@ -4,9 +4,12 @@ about: Help reproduce a rendering or navigation problem
 title: "[Playback] "
 ---
 
+<!-- Suspected vulnerability or data exposure? Please stop and report it privately.
+https://github.com/fistfulayen/artwork-viewer/security/advisories/new -->
+
 ## What should happen
 
-Describe the medium and expected behavior. Which edition details matter?
+Include the Artwork Viewer version or commit. Describe the medium and expected behavior. Which edition details matter?
 
 ## Reproduction
 
