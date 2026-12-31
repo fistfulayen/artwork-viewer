@@ -149,3 +149,22 @@ test('opening markup distinguishes live SVG, scripts and ambiguous headers', () 
     assert.equal(contradictsCatalogMediaType(medium, 'svg'), false);
   assert.equal(contradictsCatalogMediaType('video', 'svg'), true);
 });
+
+test('ISO media brands distinguish still images and audio from movies', () => {
+  for (const [brand, expected] of [
+    ['avif', 'image'],
+    ['avis', 'image'],
+    ['heic', 'image'],
+    ['heix', 'image'],
+    ['mif1', 'image'],
+    ['msf1', 'image'],
+    ['M4A ', 'audio'],
+    ['mp42', 'video'],
+    ['isom', 'video'],
+  ]) {
+    const prefix = Buffer.from('....ftyp' + brand);
+    prefix.writeUInt32BE(24);
+    assert.equal(resolveContentKind({ prefix, contentType: 'application/octet-stream' }), expected, brand);
+  }
+  assert.equal(resolveContentKind({ prefix: Buffer.from('....ftyp'), contentType: 'image/avif' }), 'image');
+});

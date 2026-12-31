@@ -276,3 +276,20 @@ test('audit distinguishes off-list redirects from approved transports', async ()
   assert(check('https://other.example/edition'));
   assert(check('http://art.example/edition'));
 });
+
+test('a missing gesture target leaves enough time to inspect the next work', async () => {
+  const report = await audit(samples.items.slice(0, 2), {
+    phases: ['sequence'],
+    settle: 300,
+    interval: 300,
+    deadline: 17000,
+    allowGestures: true,
+    profile: { items: { 0: { mode: 'interactive', gesture: { type: 'click', targetId: 'missing' } } } },
+  });
+  const [unresponsive, next] = report.rows;
+  assert.equal(unresponsive.result, 'inconclusive');
+  assert.deepEqual(unresponsive.issues, ['gesture-undelivered']);
+  assert.equal(unresponsive.gesture, undefined);
+  assert.equal(unresponsive.advanced, true);
+  assert.equal(next.result, 'image-loaded');
+});

@@ -28,7 +28,14 @@ async function interact(media, frame, row, plan, signal, audioRunning) {
   signal.throwIfAborted();
   const position = targetId ? undefined : { x: bounds.width * x, y: bounds.height * y };
   const action = type === 'move' ? 'hover' : type;
-  await target[action]({ position, timeout: 4000 });
+  try {
+    await target[action]({ position, timeout: 4000 });
+  } catch (error) {
+    // A missing control can exhaust the action's own timeout while plenty
+    // of the work's observation window remains. Only the latter retires a queue.
+    if (signal.aborted || error?.name !== 'TimeoutError') throw error;
+    return note('gesture-undelivered', row);
+  }
   row.gesture = type;
   await sleep(plan.mode === 'audio' ? 2000 : 350, undefined, { signal });
   if (plan.mode !== 'audio') return;

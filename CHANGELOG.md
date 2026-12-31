@@ -9,6 +9,7 @@
 - Check the report destination before browser launch. Invalid profiles and browser startup failures leave no empty report.
 - Sample the full artwork rectangle. Report `motion-across-interval` and `interaction-untested` without inferring continuous motion or a required gesture.
 - Retain earlier measurements on session failure and reject impossible timing plans. Keep arrow keys active after clicking Next. Replace an exhausted original and its temporary poster with a visible retry action.
+- Distinguish an undelivered gesture from an expired work deadline. Use the ISO media brand to distinguish AVIF, HEIC and M4A from video.
 - Include the six-work profile, typed observation fields, CLI help and private audit summaries.
 - Preserve measurements when the closing GPU probe fails and explain which check failed.
 

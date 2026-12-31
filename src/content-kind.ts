@@ -14,13 +14,12 @@ export type MediaContentKind =
   | 'binary';
 
 /** Byte prefixes that identify a container without trusting any header. */
-const MAGIC_SIGNATURES: Array<{ kind: MediaContentKind; bytes: number[]; offset?: number }> = [
+const MAGIC_SIGNATURES: Array<{ kind: MediaContentKind; bytes: number[] }> = [
   { kind: 'image', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] }, // PNG
   { kind: 'image', bytes: [0xff, 0xd8, 0xff] }, // JPEG
   { kind: 'image', bytes: [0x47, 0x49, 0x46, 0x38] }, // GIF8
   { kind: 'image', bytes: [0x00, 0x00, 0x01, 0x00] }, // ICO
   { kind: 'video', bytes: [0x1a, 0x45, 0xdf, 0xa3] }, // Matroska / WebM
-  { kind: 'video', bytes: [0x66, 0x74, 0x79, 0x70], offset: 4 }, // ISO-BMFF (mp4/mov/m4v)
   { kind: 'audio', bytes: [0x49, 0x44, 0x33] }, // ID3 (mp3)
   { kind: 'audio', bytes: [0x4f, 0x67, 0x67, 0x53] }, // Ogg
   { kind: 'audio', bytes: [0x66, 0x4c, 0x61, 0x43] }, // FLAC
@@ -41,6 +40,8 @@ const EXTENSION_KINDS: Record<string, MediaContentKind> = {
   gif: 'image',
   webp: 'image',
   avif: 'image',
+  heic: 'image',
+  heif: 'image',
   bmp: 'image',
   ico: 'image',
   apng: 'image',
@@ -135,8 +136,18 @@ export function kindFromBytes(prefix: Uint8Array): MediaContentKind | null {
       return 'image';
   }
 
+  // ISO BMFF carries images and audio as well as movies. An unknown
+  // major brand leaves the decision to MIME and extension evidence.
+  if (matchesSignature(prefix, [0x66, 0x74, 0x79, 0x70], 4)) {
+    const brand = new TextDecoder('latin1').decode(prefix.subarray(8, 12));
+    if (['avif', 'avis', 'heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].includes(brand)) return 'image';
+    if (['M4A ', 'M4B ', 'M4P '].includes(brand)) return 'audio';
+    if (['mp41', 'mp42', 'M4V ', 'qt  ', 'isom', 'avc1'].includes(brand)) return 'video';
+    return null;
+  }
+
   for (const signature of MAGIC_SIGNATURES) {
-    if (matchesSignature(prefix, signature.bytes, signature.offset)) return signature.kind;
+    if (matchesSignature(prefix, signature.bytes)) return signature.kind;
   }
 
   if (matchesSignature(prefix, [0x52, 0x49, 0x46, 0x46])) {

@@ -56,6 +56,8 @@ test('public lab excludes automation globals and plays both originals', async ()
     await page.locator('.stage[data-status="image-loaded"] img').waitFor();
     await page.keyboard.press('ArrowLeft');
     await page.frameLocator('iframe').locator('canvas').waitFor();
+    await page.keyboard.press('Shift+ArrowRight');
+    assert.equal(await page.locator('.stage').getAttribute('data-index'), '0');
     await page.keyboard.press('ArrowRight');
     await page.locator('.stage[data-status="image-loaded"] img').waitFor();
     await page.keyboard.press('ArrowLeft');

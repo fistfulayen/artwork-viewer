@@ -62,8 +62,8 @@ export function observationPlans(count, options = {}) {
     const minimum = plan.settle + (plan.samples - 1) * plan.interval;
     if (minimum >= plan.deadline)
       throw new SetupError(
-        'Invalid audit settings. Deadline must exceed settle time plus all sampling intervals for item ' +
-          (i + 1) +
+        'Invalid audit settings. Deadline must exceed settle time plus all sampling intervals for index ' +
+          i +
           '.',
       );
     if (plan.gesture) {
