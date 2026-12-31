@@ -1,12 +1,15 @@
 # Release history
 
-## Unreleased · 0.2.0 review
+## 0.2.0-rc.2
 
 - Require Chromium's OS sandbox in the CLI. Keep the opaque iframe policy and separate the automation build from the public demo.
 - Reject local playlist addresses by default and validate native gateway paths. Trusted integrations can use `readPlaylist(input, { allowLocal: true })` for their own local routes.
 - Recover media loaded before React hydration. Mount live frames only when event listeners are available. Keep original load signals and deadlines independent of progressive posters. The viewer now needs only React and React DOM as peers.
 - Use the independent device probe for WebGPU evidence. Ignore ordinary console chatter and sample slow works at 61-second intervals.
 - Check the report destination before browser launch. Invalid profiles and browser startup failures leave no empty report.
+
+- Include the six-work profile, typed observation fields, CLI help and private audit summaries.
+- Preserve measurements when the closing GPU probe fails and explain which check failed.
 
 ## 0.2.0-rc.1
 

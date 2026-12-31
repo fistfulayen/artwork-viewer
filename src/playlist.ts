@@ -1,4 +1,4 @@
-import { browserSource, resolveArtworkUrl, type Medium } from './source';
+import { browserSource, resolveArtworkUrl, type Medium } from './source.ts';
 
 export interface Track {
   title: string;
@@ -7,14 +7,16 @@ export interface Track {
   identity?: { chain: string; contract: string; tokenId: string };
 }
 
-function medium(value: unknown, source: string): Medium {
+export class PlaylistError extends Error {}
+
+function medium(value: unknown, source: string, item: number): Medium {
   if (value === 'generative' || value === 'image' || value === 'video') return value;
-  if (value !== undefined) throw Error('Unsupported media type');
+  if (value !== undefined) throw new PlaylistError('Unsupported media type at item ' + item);
   const path = source.split(/[?#]/, 1)[0];
   if (/^data:image\/(?!svg)|\.(png|jpe?g|gif|webp|avif)$/i.test(path)) return 'image';
   if (/^data:video\/|\.(mp4|webm|mov|m4v)$/i.test(path)) return 'video';
   if (/^data:(text\/html|image\/svg\+xml)|^onchfs:\/\/|\.(html?|svg)$/i.test(path)) return 'generative';
-  throw Error('Choose a medium for an ambiguous source');
+  throw new PlaylistError('Choose a medium for the ambiguous source at item ' + item);
 }
 
 // Playlists cross a different boundary from trusted host component props.
@@ -26,22 +28,30 @@ function localAddress(source: string) {
   const host = url.hostname.replace(/\.$/, '');
   return (
     (typeof location !== 'undefined' && url.origin === location.origin) ||
-    /(?:^|\.)localhost$|^(?:127|0)\.|^\[::(?:1|ffff:.*)?\]$/.test(host)
+    /(?:^|\.)localhost$/.test(host) ||
+    /^(?:0|127|10|169\.254|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+(?:\.\d+){1,2}$/.test(host) ||
+    /^\[(?:::(?:1|ffff:.*)?|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)\]$/.test(host)
   );
 }
 
 // Extract the direct-source subset only. The caller handles DP-1 validation,
 // signature checks, rights and scheduling before handing items to the viewer.
 export function readPlaylist(value: unknown, options: { allowLocal?: boolean } = {}): Track[] {
-  if (!value || typeof value !== 'object') throw Error('Expected a playlist');
+  if (!value || typeof value !== 'object') throw new PlaylistError('Expected a playlist');
   const list = 'items' in value ? value.items : [value];
-  if (!Array.isArray(list) || !list.length) throw Error('Empty playlist');
-  if (list.length > 10000) throw Error('Playlist exceeds 10000 items');
+  if (!Array.isArray(list) || !list.length) throw new PlaylistError('Empty playlist');
+  if (list.length > 10000) throw new PlaylistError('Playlist exceeds 10000 items');
   return list.map((item, index) => {
     const source = item?.source;
     const resolved = typeof source === 'string' ? resolveArtworkUrl(source) : '';
-    if (!browserSource(resolved) || (!options.allowLocal && localAddress(resolved)))
-      throw Error('Expected a direct browser source at item ' + (index + 1));
+    if (!browserSource(resolved))
+      throw new PlaylistError('Expected a direct browser source at item ' + (index + 1));
+    if (!options.allowLocal && localAddress(resolved))
+      throw new PlaylistError(
+        'Expected a direct browser source at item ' +
+          (index + 1) +
+          '. Local addresses require trusted host approval.',
+      );
     const ref = item.provenance?.contract;
     const identity =
       typeof ref?.address === 'string' && typeof ref?.chain === 'string' && typeof ref?.tokenId === 'string'
@@ -49,7 +59,7 @@ export function readPlaylist(value: unknown, options: { allowLocal?: boolean } =
         : undefined;
     return {
       title: typeof item.title === 'string' ? item.title : 'Artwork ' + (index + 1),
-      type: medium(item.type, source),
+      type: medium(item.type, source, index + 1),
       source,
       identity,
     };

@@ -1,3 +1,4 @@
+import { SetupError } from './errors.mjs';
 // Runs in a clean secure context, never in the artwork. Keep self-contained
 // because Playwright serializes this function.
 export async function graphicsProbe() {
@@ -64,7 +65,7 @@ export function graphicsEvidence(gpu, probe) {
 export function metalEvidence(gpu, probe) {
   const evidence = graphicsEvidence(gpu, probe);
   if (!evidence.model || !/\bMetal\b/i.test(evidence.renderer) || evidence.acceleration !== 'hardware')
-    throw Error('Could not verify accelerated Apple Silicon Metal and WebGL 2. No hardware pass.');
+    throw new SetupError('Could not verify accelerated Apple Silicon Metal and WebGL 2. No hardware pass.');
   return evidence;
 }
 export async function inspectGraphics(browser, engine, metal) {
@@ -97,4 +98,19 @@ export async function inspectGraphics(browser, engine, metal) {
 export function webgpuIssue(exposed, graphics) {
   if (!exposed || graphics.webgpuAvailable === false) return 'webgpu-unavailable';
   if (!graphics.hardwareAdapter) return 'webgpu-unconfirmed';
+}
+
+export async function finishGraphics(start, required, probe) {
+  let end;
+  try {
+    end = await probe();
+  } catch {
+    end = { acceleration: 'unknown', probeFailed: true };
+  }
+  const stableHardware =
+    start.acceleration === 'hardware' && end.acceleration === 'hardware' && start.renderer === end.renderer;
+  return {
+    graphics: { start, end, stableHardware },
+    failure: required && !stableHardware ? 'hardware-verification-failed' : undefined,
+  };
 }

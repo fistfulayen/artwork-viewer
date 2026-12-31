@@ -1,8 +1,16 @@
 {
- "compilerOptions": {
-  "strict": true, "target":"ES2022", "module": "ESNext", "moduleResolution":"bundler",
-  "jsx":"react-jsx","declaration":true, "outDir":"dist","rootDir":"src",
-  "skipLibCheck":true,"types":["react","react-dom"]
- },
- "include": ["src"]
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "skipLibCheck": true,
+    "types": ["react", "react-dom"]
+  },
+  "include": ["src"]
 }

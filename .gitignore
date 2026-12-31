@@ -8,4 +8,4 @@ site/
 
 local-check.json
 private-check.json
-studies.json
+/studies.json

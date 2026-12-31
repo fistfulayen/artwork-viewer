@@ -108,6 +108,12 @@ test('only trusted hosts can opt a playlist into local resources', () => {
     'https://localhost/private',
     'http://127.0.0.1:8000/image',
     'https://[::1]/image',
+    'https://10.2.3.4/image',
+    'https://172.31.0.4/image',
+    'https://192.168.3.4/image',
+    'https://169.254.1.1/image',
+    'https://[fd01::1]/image',
+    'https://[fe80::1]/image',
   ]) {
     const item = { source, type: 'image' };
     assert.throws(() => readPlaylist(item));

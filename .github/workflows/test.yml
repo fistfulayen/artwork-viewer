@@ -24,6 +24,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium webkit firefox
+      - run: npm run format:check
+      - run: npm run build
+      - run: npm run check:lab
       - run: npm test
       - run: node lab/audit.mjs --mobile --webkit --cycles 2
       - run: npm run test:consumer
@@ -31,3 +34,25 @@ jobs:
       - run: npm run test:consumer -- firefox
       - run: npm run build:lab
       - run: npm pack --dry-run
+
+  walkthrough:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22.12.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Follow the six-work tutorial
+        run: |
+          node examples/fixtures.mjs > studies.json
+          code=0
+          node lab/audit.mjs studies.json --mobile --profile examples/studies.json --allow-gestures > "$RUNNER_TEMP/report.json" || code=$?
+          test "$code" = 1
+          node scripts/check-studies.mjs "$RUNNER_TEMP/report.json"

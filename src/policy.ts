@@ -29,6 +29,9 @@ export function resolvePolicyPoster(policy: PosterPolicy, poster?: string | null
   if (policy === 'never') return null;
   return poster ?? null;
 }
+
+// Standalone host policy helpers. Consumers can use these for a catalog or
+// custom relay UI. The built-in viewer tracks original and poster independently.
 export type OriginalImageFailureAction = 'try-next-source' | 'wait-for-poster' | 'terminal-error';
 
 export function hasProgressiveImagePoster({

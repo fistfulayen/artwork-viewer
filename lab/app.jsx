@@ -7,21 +7,21 @@ import { Diagnostics, labels } from './Diagnostics';
 import { samples, studies } from './demo.mjs';
 
 function Lab() {
-  const [tracks, setTracks] = useState(samples.items.slice(0, 2)),
-    [position, show] = useState(0);
-  const [epoch, reset] = useState(0),
-    [status, signal] = useState('loading'),
-    [error, problem] = useState('');
-  const [opening, open] = useState(false),
-    stage = useRef(null);
-  const [diagnosing, diagnose] = useState(false),
-    [started, start] = useState(Date.now);
+  const [tracks, setTracks] = useState(samples.items.slice(0, 2));
+  const [position, setPosition] = useState(0);
+  const [epoch, setEpoch] = useState(0);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  const [opening, setOpening] = useState(false);
+  const stage = useRef(null);
+  const [diagnosing, setDiagnosing] = useState(false);
+  const [started, setStarted] = useState(Date.now);
   const work = tracks[position];
   function move(index) {
-    signal('loading');
-    start(Date.now());
-    reset((n) => n + 1);
-    show(index);
+    setStatus('loading');
+    setStarted(Date.now());
+    setEpoch((n) => n + 1);
+    setPosition(index);
   }
   const [stallMs, setStallMs] = useState(180000);
   function load(data, budget = 180000) {
@@ -29,8 +29,8 @@ function Lab() {
     setStallMs(budget);
     setTracks(list);
     move(0);
-    open(false);
-    problem('');
+    setOpening(false);
+    setError('');
   }
   useEffect(() => {
     if (!__AUTOMATION__) return;
@@ -58,14 +58,14 @@ function Lab() {
           <b aria-hidden>◩</b> Artwork Viewer
         </span>
         <span className="version">PLAYBACK LAB &nbsp; / &nbsp; 02</span>
-        <button className="diagnose" onClick={() => diagnose(true)}>
+        <button className="diagnose" onClick={() => setDiagnosing(true)}>
           Diagnostics
         </button>
         <button
           className="accent"
           onClick={() => {
-            open(!opening);
-            problem('');
+            setOpening(!opening);
+            setError('');
           }}
         >
           {opening ? 'Close' : 'Open artwork +'}
@@ -78,7 +78,7 @@ function Lab() {
             try {
               load(Object.fromEntries(new FormData(e.target)));
             } catch (err) {
-              problem(err.message);
+              setError(err.message);
             }
           }}
         >
@@ -106,7 +106,7 @@ function Lab() {
                   if (!file || file.size > 64 * 1024 * 1024) throw Error();
                   load(JSON.parse(await file.text()));
                 } catch {
-                  problem('Invalid file. Check each source and medium.');
+                  setError('Invalid file. Check each source and medium.');
                 }
               }}
             />
@@ -118,7 +118,12 @@ function Lab() {
         </form>
       )}
       {diagnosing && (
-        <Diagnostics started={started} medium={work.type} status={status} onClose={() => diagnose(false)} />
+        <Diagnostics
+          started={started}
+          medium={work.type}
+          status={status}
+          onClose={() => setDiagnosing(false)}
+        />
       )}
       <section className="stage" ref={stage} data-index={position} data-epoch={epoch} data-status={status}>
         <OnChainArtworkViewer
@@ -127,8 +132,8 @@ function Lab() {
           identity={{ ...work.identity, title: work.title }}
           showControls={work.type === 'video'}
           stallTimeoutMs={work.type === 'generative' ? stallMs : Math.min(stallMs, 25000)}
-          onEvidence={signal}
-          onTerminalError={() => signal('failed')}
+          onEvidence={setStatus}
+          onTerminalError={() => setStatus('failed')}
         />
       </section>
       <footer>
@@ -156,9 +161,9 @@ function Lab() {
             onClick={async () => {
               try {
                 await stage.current.requestFullscreen();
-                problem('');
+                setError('');
               } catch {
-                problem('Fullscreen unavailable');
+                setError('Fullscreen unavailable');
               }
             }}
           >

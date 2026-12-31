@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { sourceCandidates as candidates, type Transport, type Medium } from './source';
-import { resolvePolicyPoster, type PosterPolicy } from './policy';
+import { sourceCandidates as candidates, type Transport, type Medium } from './source.ts';
+import { resolvePolicyPoster, type PosterPolicy } from './policy.ts';
 
 export type OnChainArtworkMediaType = Medium;
 export type Evidence = 'frame-loaded' | 'frame-signalled' | 'image-loaded' | 'video-loaded' | 'poster-loaded';
@@ -452,4 +452,4 @@ function Attempt({
     </div>
   );
 }
-export type { GraphicsCapabilities, PlaybackObservation, PlaybackReport } from './diagnostics';
+export type { GraphicsCapabilities, PlaybackObservation, PlaybackReport } from './diagnostics.ts';

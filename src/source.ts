@@ -1,4 +1,4 @@
-import { parseIpfsRenderSource } from './ipfs';
+import { parseIpfsRenderSource } from './ipfs.ts';
 
 export type Medium = 'generative' | 'image' | 'video';
 export interface Gateways {

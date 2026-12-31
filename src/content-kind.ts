@@ -1,13 +1,4 @@
-/**
- * What a media resource actually *is*, decided from its bytes.
- *
- * Declared `media_type` values and gateway `Content-Type` headers both lie:
- * a gateway commonly labels an HTML renderer `application/octet-stream`, and
- * the catalog commonly labels a live generative work `video`. Repair decisions
- * are only ever taken on sniffed bytes, so the label is treated as a hint and
- * the leading bytes of the resource are treated as the evidence.
- */
-
+/** Classify a resource using its bytes first, then its MIME type and path. */
 export type MediaContentKind =
   | 'html'
   | 'svg'
@@ -204,8 +195,5 @@ export function contradictsCatalogMediaType(
 ): boolean {
   const expected = catalogMediaTypeForKind(kind);
   if (!expected || !mediaType) return false;
-  // A live HTML work legitimately renders under either label in the viewer;
-  // only image/video labels are actually wrong for it.
-  if (expected === 'generative' && mediaType === 'generative') return false;
   return expected !== mediaType;
 }

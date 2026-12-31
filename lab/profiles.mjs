@@ -1,3 +1,4 @@
+import { SetupError } from './errors.mjs';
 const presets = {
   standard: { settle: 2300, interval: 1800, deadline: 35000, samples: 3 },
   slow: { settle: 6000, interval: 61000, deadline: 165000 },
@@ -7,7 +8,7 @@ const presets = {
   sequence: { settle: 10000, deadline: 180000 },
 };
 function check(ok) {
-  if (!ok) throw Error('Invalid audit settings. Check the profile, timing and gesture permissions.');
+  if (!ok) throw new SetupError('Invalid audit settings. Check the profile, timing and gesture permissions.');
 }
 const object = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 export function observationPlans(count, options = {}) {

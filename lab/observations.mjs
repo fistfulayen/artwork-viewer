@@ -1,7 +1,13 @@
+export function note(issue, row) {
+  if (row && !row.issues.includes(issue)) row.issues.push(issue);
+}
+
+export { evidence } from './report.mjs';
+
 // Playwright errors have a script location but can arrive after a frame
 // is gone. Requests keep their frame owner. A boundary without a unique
 // source is reported separately, never charged to the next work by default.
-export function observe(page, ctx, transitions, note) {
+export function observe(page, transitions) {
   const owners = new WeakMap(),
     sources = new Map(),
     roots = new WeakMap();
@@ -55,7 +61,7 @@ export function observe(page, ctx, transitions, note) {
     if (detail && active.diagnostics.length < 8)
       active.diagnostics.push({ ...detail, line: location.line, column: location.column });
   }
-  ctx.on('weberror', (e) => {
+  page.context().on('weberror', (e) => {
     if (e.page() !== page) return;
     const msg = e.error().message || '';
     const category =
@@ -69,7 +75,7 @@ export function observe(page, ctx, transitions, note) {
         [/memory|allocation/i, 'memory'],
         [/fetch|network/i, 'network'],
         [/audio|worklet/i, 'audio'],
-      ].find(([re]) => re.test(msg))?.[1] || 'other';
+      ].find(([re]) => re instanceof RegExp && re.test(msg))?.[1] || 'other';
     const name = [
       'TypeError',
       'RangeError',
@@ -96,9 +102,13 @@ export function observe(page, ctx, transitions, note) {
       [/refused to (frame|display)|frame-ancestors|x-frame-options/i, 'framing-denied'],
       [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
     ])
-      if (re.test(text)) issue(code, message.location());
+      if (re instanceof RegExp && re.test(text)) issue(code, message.location());
   });
+  page.on('crash', () => note('crash', active));
   return {
+    get active() {
+      return active;
+    },
     request(req) {
       let frame;
       try {
@@ -119,23 +129,4 @@ export function observe(page, ctx, transitions, note) {
       incoming = active = next;
     },
   };
-}
-
-export function evidence(row) {
-  if (row.result === 'not-run') return 'not-run';
-  if (
-    row.issues.includes('webgpu-unavailable') ||
-    row.diagnostics?.some((x) => x.category === 'webgpu-unavailable')
-  )
-    return 'hardware-requirement';
-  if (row.result === 'failed') return 'failure';
-  if (row.issues.length) return 'inconclusive';
-  if (row.numberedImages) return 'inspect-sequence';
-  if (row.recorded) return 'recorded-media-hint';
-  if (row.type === 'image') return 'image-loaded';
-  if (row.result === 'motion-observed')
-    return row.observedMs >= 30000 ? 'sustained-motion-observed' : 'motion-observed';
-  if (['interactive', 'audio'].includes(row.profile) && !row.gesture) return 'interaction-required';
-  if (row.surface && row.nonuniform) return 'rendered-surface';
-  return 'inconclusive';
 }

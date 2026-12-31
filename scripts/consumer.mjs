@@ -1,5 +1,5 @@
 // Test the actual archive from a temporary, independent React installation.
-import { mkdtempSync, writeFileSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -10,6 +10,8 @@ const cwd = mkdtempSync(join(tmpdir(), 'viewer-consumer-'));
 const pack = Object.values(
   JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', cwd], { encoding: 'utf8' })),
 )[0];
+const latest = readFileSync('CHANGELOG.md', 'utf8').match(/^## (\S+)/m)?.[1];
+assert.equal(pack.version, latest, 'Package and first changelog entry must have the same version');
 assert(pack.files.every((f) => /^(dist\/|README.md$|src\/viewer.css$|LICENSE$|package.json$)/.test(f.path)));
 writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module' }));
 const run = (bin, args) => execFileSync(bin, args, { cwd, stdio: 'inherit' });
