@@ -8,6 +8,7 @@ try {
     allowPositionals: true,
     options: {
       mobile: { type: 'boolean' },
+      dpr: { type: 'string' },
       webkit: { type: 'boolean' },
       origin: { type: 'string', multiple: true },
       settle: { type: 'string' },
@@ -33,6 +34,7 @@ try {
   const report = await audit(list, {
     origins,
     mobile: !!values.mobile,
+    dpr: values.dpr === undefined ? undefined : Number(values.dpr),
     engine: values.webkit ? 'webkit' : 'chromium',
     ...timing,
   });

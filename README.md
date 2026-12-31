@@ -48,12 +48,13 @@ node lab/audit.mjs --mobile
 node lab/audit.mjs /private/items.json --mobile --origin https://artist.example --settle 6000 --interval 4000 --deadline 60000 --require-motion
 ```
 
-The first command uses offline fixtures. Repeat `--origin` for each reviewed HTTPS dependency. For WebKit, install it with Playwright and add `--webkit`. Set `CHROME_BIN` for a specific Chromium executable. Timing arguments are milliseconds. Run once in isolation and again in a single queue automatically. Redirect stdout to a private JSON report. No screenshots, titles, raw URLs or console messages are written to the report. Source fingerprints can still identify known works.
+The first command uses offline fixtures. Repeat `--origin` for each reviewed HTTPS dependency. For WebKit, install it with Playwright and add `--webkit`. Set `CHROME_BIN` for a specific Chromium executable. Timing arguments are milliseconds. Use `--mobile --dpr 1` to investigate pixel pressure at the same touch viewport. The default mobile ratio is 2.625. Compare both reports before drawing conclusions about physical hardware. The deadline covers each inspection. A timeout reports the interrupted phase. Web documents can show their own loading progress in the interactive lab for up to three minutes. The lab gives direct images and videos up to 25 seconds. Run once in isolation and again in a single queue automatically. Redirect stdout to a private JSON report. No screenshots, titles, raw URLs or console messages are written to the report. Source fingerprints can still identify known works.
 
 | Result | What to do |
 | --- | --- |
 | motion-observed | Inspect the mechanism over a longer interval. Check for prerecorded content, finite drawing and interaction. |
 | inspect-still-or-interactive | Adjust the dwell or supply the expected gesture. |
+| inspect-image-sequence | Six consecutively numbered bitmaps loaded from the same directory. Check for prerecorded frames, sprites or textures. |
 | inspect-embedded-media | Inspect a video or animation-capable format. A GIF may contain just one frame. |
 | image-loaded / recorded-media | Direct image or video was loaded. Check fidelity and video playback separately. |
 | inconclusive / failed / not-run | Inspect the issue codes. Repair the underlying failure and rerun. |

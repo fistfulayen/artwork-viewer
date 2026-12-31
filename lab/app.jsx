@@ -19,8 +19,10 @@ function Lab() {
     reset((n) => n + 1);
     show(index);
   }
-  function load(data) {
+  const [stallMs, setStallMs] = useState(180000);
+  function load(data, budget = 180000) {
     const list = readPlaylist(data);
+    setStallMs(budget);
     setTracks(list);
     move(0);
     open(false);
@@ -108,7 +110,7 @@ function Lab() {
           media={{ uri: work.source, type: work.type }}
           identity={{ ...work.identity, title: work.title }}
           showControls={work.type === 'video'}
-          stallTimeoutMs={25000}
+          stallTimeoutMs={work.type === 'generative' ? stallMs : Math.min(stallMs, 25000)}
           onEvidence={signal}
           onTerminalError={() => signal('failed')}
         />

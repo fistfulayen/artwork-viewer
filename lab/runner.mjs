@@ -15,6 +15,32 @@ export function allowedRequest(request, mainFrame, allowed) {
     (!request.isNavigationRequest() || request.frame() !== mainFrame)
   );
 }
+// A canvas may simply be drawing numbered bitmaps. Keep only a boolean in
+// the report. A sprite or texture collection also warrants a human check.
+export function sequenceDetector() {
+  const groups = new Map();
+  return (url) => {
+    const { origin, pathname } = new URL(url);
+    if (pathname.length > 2048) return false;
+    const match = /^(.*?\D)(\d{2,12})\.(webp|jpe?g|png|avif)$/i.exec(pathname);
+    if (!match) return false;
+    const [, stem, number, ext] = match;
+    const key = origin + stem + '.' + ext.toLowerCase();
+    if (!groups.has(key)) {
+      if (groups.size >= 64) return false;
+      groups.set(key, new Set());
+    }
+    const ids = groups.get(key);
+    if (ids.size >= 512) return false;
+    const n = Number(number);
+    if (!Number.isSafeInteger(n)) return false;
+    ids.add(n);
+    for (let start = n - 5; start <= n; start++) {
+      if (Array.from({ length: 6 }, (_, i) => start + i).every((id) => ids.has(id))) return true;
+    }
+    return false;
+  };
+}
 const fatal = new Set([
   'runtime-error',
   'context-lost',
@@ -31,6 +57,7 @@ const fatal = new Set([
 export function outcome(row) {
   if (row.issues.some((x) => fatal.has(x))) return 'failed';
   if (row.issues.length) return 'inconclusive';
+  if (row.numberedImages) return 'inspect-image-sequence';
   if (row.recorded) return row.type === 'video' ? 'recorded-media' : 'inspect-embedded-media';
   if (row.type === 'image') return 'image-loaded';
   if (!row.surface || row.changes.length !== 2) return 'inconclusive';
@@ -44,6 +71,7 @@ export async function audit(tracks, options = {}) {
   const {
     origin = 'https://viewer.invalid/',
     mobile = false,
+    dpr = mobile ? 2.625 : 1,
     engine = 'chromium',
     origins = [],
     settle = 2300,
@@ -52,6 +80,7 @@ export async function audit(tracks, options = {}) {
     phases = ['cold', 'sequence'],
     onResult = () => {},
   } = options;
+  if (!Number.isFinite(dpr) || dpr < 1 || dpr > 4) throw Error('Expected a device pixel ratio from 1 to 4');
   const html = await shell();
   const viewport = mobile ? { width: 384, height: 800 } : { width: 1160, height: 820 };
   const allowed = new Set(origins);
@@ -69,7 +98,7 @@ export async function audit(tracks, options = {}) {
       viewport,
       isMobile: mobile,
       hasTouch: mobile,
-      deviceScaleFactor: mobile ? 2.625 : 1,
+      deviceScaleFactor: dpr,
       acceptDownloads: false,
       permissions: [],
       ...(mobile && engine === 'chromium'
@@ -84,9 +113,10 @@ export async function audit(tracks, options = {}) {
     // throws in an opaque HTTPS frame. Use a fresh context and the browser's
     // sandbox, with network policy enforced outside the document.
     const page = await ctx.newPage();
-    page.setDefaultTimeout(Math.min(12000, deadline));
+    page.setDefaultTimeout(deadline);
     let current = null;
     const requests = new WeakMap();
+    const sequences = new WeakMap();
     const queue = batch.map((track, i) => ({
       index: offset + i,
       phase,
@@ -118,6 +148,10 @@ export async function audit(tracks, options = {}) {
       const req = resp.request(),
         row = requests.get(req);
       if (!row || current !== row) return;
+      if (req.resourceType() === 'image' && resp.ok()) {
+        if (!sequences.has(row)) sequences.set(row, sequenceDetector());
+        if (sequences.get(row)(req.url())) row.numberedImages = true;
+      }
       if (req.isNavigationRequest()) row.http = resp.status();
       if (resp.status() >= 400) note(req.isNavigationRequest() ? 'http-error' : 'resource-failed', row);
       const mime = resp.headers()['content-type'] || '';
@@ -143,10 +177,11 @@ export async function audit(tracks, options = {}) {
       await page.waitForFunction(() => typeof window.loadPlaylist === 'function');
       await page.evaluate(() => (document.querySelector('.stage').style.cursor = 'none'));
       const stage = page.locator('.stage');
-      let epoch = Number(await stage.getAttribute('data-epoch'));
+      const initialEpoch = Number(await stage.getAttribute('data-epoch'));
       for (let i = 0; i < batch.length; i++) {
         const track = batch[i],
           start = Date.now();
+        const epoch = initialEpoch + i + 1;
         const row = queue[i];
         current = row;
         let timer,
@@ -158,20 +193,25 @@ export async function audit(tracks, options = {}) {
             reject(Error('deadline'));
           }, deadline);
         });
+        let step = 'load';
         async function inspect() {
-          if (i === 0) await page.evaluate((items) => window.loadPlaylist({ items }), batch);
+          if (i === 0)
+            await page.evaluate(({ items, budget }) => window.loadPlaylist({ items }, budget), {
+              items: batch,
+              budget: deadline,
+            });
           await page.waitForFunction(
             ({ i, epoch }) => {
               const s = document.querySelector('.stage');
               return (
                 Number(s.dataset.index) === i &&
-                Number(s.dataset.epoch) === epoch + 1 &&
+                Number(s.dataset.epoch) === epoch &&
                 s.dataset.status !== 'loading'
               );
             },
             { i, epoch },
           );
-          epoch++;
+          step = 'inspect';
           row.loadMs = Date.now() - start;
           row.signal = await stage.getAttribute('data-status');
           if (row.signal === 'failed') {
@@ -211,6 +251,7 @@ export async function audit(tracks, options = {}) {
             note('no-surface');
             return;
           }
+          step = 'sample';
           let last;
           for (let j = 0; j < 3; j++) {
             const raw = await sharp(await page.screenshot({ clip: box, scale: 'css' }))
@@ -225,8 +266,9 @@ export async function audit(tracks, options = {}) {
         }
         try {
           await Promise.race([inspect(), watchdog]);
-        } catch {
-          note(expired ? 'deadline' : 'inspection-error');
+        } catch (error) {
+          row.interruptedAt = step;
+          note(expired || error?.name === 'TimeoutError' ? 'deadline' : 'inspection-error');
         } finally {
           clearTimeout(timer);
         }
@@ -273,6 +315,7 @@ export async function audit(tracks, options = {}) {
       engine,
       version: browser.version(),
       viewport,
+      dpr,
       mobile,
       checkedAt: new Date().toISOString(),
       rows,
