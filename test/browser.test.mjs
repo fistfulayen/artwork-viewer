@@ -101,6 +101,17 @@ test('interactive canvas waits for a deliberate tap and releases the frame on Ne
     const canvas = page.frameLocator('iframe[title="Tap to change"]').locator('canvas');
     const pixel = () => canvas.evaluate((c) => Array.from(c.getContext('2d').getImageData(0, 0, 1, 1).data));
     assert.deepEqual(await pixel(), [0, 0, 128, 255]);
+    // Reading the backing buffer can succeed before Chromium has swapped
+    // the previous iframe out of its touch hit-test tree. Wait for a paint
+    // of the new surface before sending the single real tap.
+    await page.locator('.stage[data-status="frame-loaded"] iframe[title="Tap to change"]').waitFor();
+    const { default: sharp } = await import('sharp');
+    const painted = await sharp(await canvas.screenshot())
+      .resize(1, 1)
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    assert.deepEqual([...painted], [0, 0, 128]);
     await canvas.tap();
     // A mobile tap can return before the child frame dispatches pointerdown.
     await page.frameLocator('iframe[title="Tap to change"]').locator('canvas[data-tapped]').waitFor({
