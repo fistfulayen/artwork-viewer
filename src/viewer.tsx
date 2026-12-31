@@ -1,17 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import { ExternalLink, Maximize, Pause, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react';
 import { sourceCandidates as candidates, type Transport, type Medium } from './source';
-import {
-  getOriginalImageFailureAction,
-  getStalledMediaAction,
-  hasProgressiveImagePoster,
-  shouldReportExhaustedPoster,
-  resolvePolicyPoster,
-  type PosterPolicy,
-} from './policy';
+import { resolvePolicyPoster, type PosterPolicy } from './policy';
 
 export type OnChainArtworkMediaType = Medium;
 export type Evidence = 'frame-loaded' | 'frame-signalled' | 'image-loaded' | 'video-loaded' | 'poster-loaded';
@@ -22,6 +13,7 @@ export interface OnChainArtworkMedia {
   poster?: string | null;
   /** Keep token-specific paths and query parameters byte-for-byte for a directly playable source. */
   exactSource?: boolean;
+  /** @deprecated Ignored. Artwork always runs in an opaque sandbox. */
   sandbox?: {
     allow?: string[];
     allowSameOrigin?: boolean;
@@ -52,20 +44,9 @@ export interface OnChainArtworkViewerProps {
   onReady?: () => void;
   onTerminalError?: () => void;
   progressiveImagePoster?: boolean;
-  /**
-   * Whether this surface may show the media's poster at all. Under `never` the
-   * poster is dropped before any candidate list is built, so it is neither
-   * painted nor requested. Defaults to
-   * never. A gallery may explicitly opt into progressive loading.
-   */
+  /** Defaults to never. A permitted poster cannot signal original readiness. */
   posterPolicy?: PosterPolicy;
-  /**
-   * Opt-in deadline, in milliseconds, for a source to fire either `load` or
-   * `error`. A source that does neither has stalled and is silently invisible,
-   * so unattended surfaces (`/screen`) set this to walk the remaining sources
-   * and eventually report a terminal error. Left unset — as on the artwork
-   * pages — no watchdog runs and the lifecycle is unchanged.
-   */
+  /** Time allowed per source attempt in milliseconds. Omit for no timeout. */
   stallTimeoutMs?: number;
 }
 
@@ -97,7 +78,7 @@ function ViewerError({
           }}
           className="av-retry"
         >
-          <RefreshCw size={14} />
+          <Icon name="retry" />
           Retry original
         </button>
       </div>
@@ -105,55 +86,116 @@ function ViewerError({
   );
 }
 
-function LoadingPlane({ active }: { active: boolean }) {
-  if (!active) return null;
-
+const paths = {
+  retry: 'M3 4v5h5 M3 9a9 9 0 1 1 0 6',
+  fullscreen: 'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
+  external: 'M10 4H4v16h16v-6 M13 3h8v8 M21 3 10 14',
+  pause: 'M8 5v14 M16 5v14',
+  play: 'M6 4v16l13-8Z',
+  sound: 'M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6 M19 6q6 6 0 12',
+  muted: 'M3 9h4l5-4v14l-5-4H3Z M16 9l6 6 M22 9l-6 6',
+};
+function Icon({ name }: { name: keyof typeof paths }) {
   return (
-    <motion.div
-      className="av-loading"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
+    <svg
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      strokeLinecap="round"
     >
-      <div className="av-placeholder">
-        <motion.div
-          className="av-absolute"
-          style={{
-            background:
-              'linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.42) 50%, transparent 70%)',
-            backgroundSize: '200% 100%',
-          }}
-          animate={{ backgroundPosition: ['-100% 0%', '200% 0%'] }}
-          transition={{ duration: 1.8, repeat: Infinity, ease: 'linear', repeatDelay: 0.5 }}
-        />
-        <div className="av-shade" />
-      </div>
-    </motion.div>
+      <path d={paths[name]} />
+    </svg>
   );
 }
 
-// Replacing the token or its source retires all pending events, timers and media.
+function Control({ label, icon, action }: { label: string; icon: keyof typeof paths; action: () => void }) {
+  return (
+    <button
+      type="button"
+      className="av-icon"
+      aria-label={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        action();
+      }}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+const descriptions = { generative: 'live artwork', image: 'image', video: 'video' };
+const failures = {
+  generative: 'Unable to load live render',
+  video: 'Unable to play original video',
+  image: 'Unable to load original image',
+};
+
+// A change in the resolved sources, even for the same token, retires the
+// previous elements, timers and evidence. Callback identity is irrelevant.
 export function OnChainArtworkViewer(props: OnChainArtworkViewerProps) {
-  const { media, identity } = props;
+  const { media, identity, transport, progressiveImagePoster = false, posterPolicy = 'never' } = props;
+  const poster = resolvePolicyPoster(posterPolicy, media.poster);
+  const proxy = progressiveImagePoster && media.type === 'image' && !poster;
+  const sources = useMemo(
+    () => candidates(media.uri, transport, proxy, media.exactSource),
+    [media.uri, media.exactSource, transport, proxy],
+  );
+  const posters = useMemo(
+    () => (poster ? candidates(poster, transport, progressiveImagePoster) : []),
+    [poster, transport, progressiveImagePoster],
+  );
   const key = JSON.stringify([
     identity?.chain,
     identity?.contract,
     identity?.tokenId,
     media.type,
     media.uri,
-    media.exactSource,
-    props.posterPolicy,
-    media.poster,
+    sources,
+    posters,
+    props.allowPopups,
   ]);
-  return <Surface key={key} {...props} />;
+  return <Surface key={key} {...props} sources={sources} posters={posters} />;
 }
 
-function Surface({
+// Each candidate has one deadline. A poster runs independently, so it
+// cannot stop the original's watchdog or suppress its eventual signal.
+function useSources(sources: string[], timeout?: number) {
+  const [index, select] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const uri = sources[index];
+  const advance = () => {
+    setLoaded(false);
+    select(index + 1);
+  };
+  useEffect(() => {
+    if (!uri || loaded || !timeout || timeout <= 0) return;
+    const timer = setTimeout(() => select(index + 1), timeout);
+    return () => clearTimeout(timer);
+  }, [uri, loaded, timeout, index]);
+  return { uri, loaded, advance, ready: () => setLoaded(true) };
+}
+
+type SurfaceProps = OnChainArtworkViewerProps & { sources: string[]; posters: string[] };
+
+function Surface(props: SurfaceProps) {
+  const [attempt, retry] = useState(0);
+  return <Attempt key={attempt} {...props} retry={() => retry((n) => n + 1)} />;
+}
+
+function Attempt({
+  sources,
+  posters,
+  retry,
   transport,
   allowPopups = false,
   onEvidence,
-  media,
+  media: { type },
   identity,
   className,
   onClick,
@@ -164,241 +206,97 @@ function Surface({
   onReady,
   onTerminalError,
   progressiveImagePoster = false,
-  posterPolicy = 'never',
   stallTimeoutMs,
-}: OnChainArtworkViewerProps) {
-  const [cacheKey, setCacheKey] = useState(0);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageError, setImageError] = useState(false);
-  const [imagePosterLoaded, setImagePosterLoaded] = useState(false);
-  const [imagePosterError, setImagePosterError] = useState(false);
-  const [posterSourceIndex, setPosterSourceIndex] = useState(0);
-  const [videoLoaded, setVideoLoaded] = useState(false);
-  const [videoError, setVideoError] = useState(false);
-  const [iframeLoaded, setIframeLoaded] = useState(false);
-  const [iframeError, setIframeError] = useState(false);
-  const [isVideoMuted, setIsVideoMuted] = useState(mutedVideo);
-  const [isVideoPlaying, setIsVideoPlaying] = useState(autoplayVideo);
-  const [sourceIndex, setSourceIndex] = useState(0);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
-  const readyReportedRef = useRef(false);
-  const errorReportedRef = useRef(false);
-
-  // The single point where the poster invariant is enforced. Everything below
-  // reads `permittedPoster`, so a `never` policy leaves no path — candidate
-  // list, `<video poster>`, progressive `<img>` — by which a poster URL could
-  // be painted or fetched.
-  const permittedPoster = resolvePolicyPoster(posterPolicy, media.poster);
-  const proxySourceThroughSameOrigin = Boolean(
-    progressiveImagePoster && media.type === 'image' && !permittedPoster,
-  );
-  const sourceCandidates = useMemo(
-    () => candidates(media.uri, transport, proxySourceThroughSameOrigin, media.exactSource),
-    [media.uri, media.exactSource, proxySourceThroughSameOrigin, transport],
-  );
-  const mediaUri = sourceCandidates[sourceIndex] || sourceCandidates[0] || '';
-  const posterSourceCandidates = useMemo(
-    () => (permittedPoster ? candidates(permittedPoster, transport, progressiveImagePoster) : []),
-    [permittedPoster, progressiveImagePoster, transport],
-  );
-  const posterUri = posterSourceCandidates[posterSourceIndex];
-  const effectiveType = media.type;
-  const imagePosterAvailable = hasProgressiveImagePoster({
-    enabled: progressiveImagePoster,
-    originalUri: mediaUri,
-    posterUri,
-    posterExhausted: imagePosterError,
-  });
-  const objectFit = fit === 'cover' ? 'av-cover' : 'av-contain';
+}: SurfaceProps & { retry: () => void }) {
+  const original = useSources(sources, stallTimeoutMs);
+  const poster = useSources(posters, type === 'image' && progressiveImagePoster ? stallTimeoutMs : undefined);
+  const { uri, loaded } = original;
+  const [muted, setMuted] = useState(mutedVideo);
+  const [playing, setPlaying] = useState(autoplayVideo);
+  const video = useRef<HTMLVideoElement>(null);
+  const iframe = useRef<HTMLIFrameElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const readyReported = useRef(false);
+  const errorReported = useRef(false);
   const artLabel = labelFor(identity);
-  const handshake = effectiveType === 'generative' ? transport?.frameHandshake?.(mediaUri) : undefined;
+  const fitClass = fit === 'cover' ? 'av-cover' : 'av-contain';
+  const showPoster = type === 'image' && progressiveImagePoster && poster.uri && poster.uri !== uri;
+  const handshake = type === 'generative' && uri ? transport?.frameHandshake?.(uri) : undefined;
 
   useEffect(() => {
-    if (!mediaUri && !errorReportedRef.current) {
-      errorReportedRef.current = true;
+    if (!uri && !errorReported.current) {
+      errorReported.current = true;
       onTerminalError?.();
     }
-  }, [mediaUri, onTerminalError]);
+  }, [uri, onTerminalError]);
 
-  useEffect(() => {
-    if (effectiveType !== 'video' || !videoRef.current) return;
-
-    videoRef.current.muted = isVideoMuted;
-    if (isVideoPlaying) {
-      videoRef.current.play().catch(() => setIsVideoPlaying(false));
-    } else {
-      videoRef.current.pause();
-    }
-  }, [effectiveType, isVideoMuted, isVideoPlaying, mediaUri]);
-
-  useEffect(() => {
-    if (
-      shouldReportExhaustedPoster({
-        originalExhausted: imageError,
-        hasMorePosterSources: !imagePosterError,
-      }) &&
-      !errorReportedRef.current
-    ) {
-      errorReportedRef.current = true;
-      onTerminalError?.();
-    }
-  }, [imageError, imagePosterError, onTerminalError]);
-
-  // Held in a ref so a parent re-render that passes a fresh callback identity
-  // cannot restart — and therefore indefinitely postpone — the stall watchdog.
-  const terminalErrorRef = useRef(onTerminalError);
-  useEffect(() => {
-    terminalErrorRef.current = onTerminalError;
-  }, [onTerminalError]);
-
-  useEffect(() => {
-    if (!handshake) return;
-
-    const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== 'null' || event.source !== iframeRef.current?.contentWindow) return;
-      if (!event.data || event.data.type !== handshake.ready) return;
-      setIframeLoaded(true);
-      if (readyReportedRef.current) return;
-      readyReportedRef.current = true;
-      onEvidence?.('frame-signalled');
-      onReady?.();
-    };
-
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [onReady, onEvidence, handshake, mediaUri]);
-
-  useEffect(() => {
-    if (!stallTimeoutMs || stallTimeoutMs <= 0) return;
-
-    const timer = setTimeout(() => {
-      // Read at fire time: a source that has since painted or failed already
-      // left the watchdog's scope. Only a source with no lifecycle evidence at
-      // all is treated as stalled.
-      if (readyReportedRef.current || errorReportedRef.current) return;
-
-      const action = getStalledMediaAction({
-        hasMoreOriginalSources: sourceIndex < sourceCandidates.length - 1,
-        hasMorePosterSources: imagePosterAvailable && posterSourceIndex < posterSourceCandidates.length - 1,
-      });
-
-      if (action === 'try-next-source') {
-        setSourceIndex((value) => value + 1);
-        setImageLoaded(false);
-        setVideoLoaded(false);
-        setIframeLoaded(false);
-        return;
-      }
-
-      if (action === 'try-next-poster-source') {
-        setPosterSourceIndex((value) => value + 1);
-        setImagePosterLoaded(false);
-        return;
-      }
-
-      // Every source is exhausted. Mark the media failed so the viewer stops
-      // showing a loading placeholder that will never resolve, and report the
-      // terminal error so the caller can recover or retry the selected work.
-      errorReportedRef.current = true;
-      if (effectiveType === 'generative') {
-        setIframeError(true);
-      } else if (effectiveType === 'video') {
-        setVideoError(true);
-      } else {
-        setImagePosterError(true);
-        setImageError(true);
-      }
-      terminalErrorRef.current?.();
-    }, stallTimeoutMs);
-
-    return () => clearTimeout(timer);
-  }, [
-    stallTimeoutMs,
-    effectiveType,
-    mediaUri,
-    posterUri,
-    sourceIndex,
-    cacheKey,
-    sourceCandidates.length,
-    imagePosterAvailable,
-    posterSourceIndex,
-    posterSourceCandidates.length,
-  ]);
-
-  const retryOriginal = () => {
-    setImageError(false);
-    setImagePosterLoaded(false);
-    setImagePosterError(false);
-    setPosterSourceIndex(0);
-    setVideoError(false);
-    setIframeError(false);
-    setImageLoaded(false);
-    setVideoLoaded(false);
-    setIframeLoaded(false);
-    setSourceIndex(0);
-    setCacheKey((value) => value + 1);
-    readyReportedRef.current = false;
-    errorReportedRef.current = false;
-  };
-
-  const failOrTryNextSource = (setError: (value: boolean) => void) => {
-    if (sourceIndex < sourceCandidates.length - 1) {
-      setSourceIndex((value) => value + 1);
-      setImageLoaded(false);
-      setVideoLoaded(false);
-      setIframeLoaded(false);
-      return;
-    }
-
-    setError(true);
-    if (!errorReportedRef.current) {
-      errorReportedRef.current = true;
-      onTerminalError?.();
-    }
-  };
-
-  const reportReady = (signal: Evidence) => {
-    if (readyReportedRef.current) return;
-    readyReportedRef.current = true;
+  function ready(signal: Evidence) {
+    original.ready();
+    if (readyReported.current) return;
+    readyReported.current = true;
     onEvidence?.(signal);
     onReady?.();
-  };
+  }
 
-  const requestFullscreen = () => {
-    const node =
-      effectiveType === 'generative'
-        ? iframeRef.current
-        : effectiveType === 'video'
-          ? videoRef.current
-          : imageRef.current;
-    node?.requestFullscreen?.();
-  };
+  useEffect(() => {
+    if (!handshake || loaded) return;
+    const frame = iframe.current?.contentWindow;
+    if (!frame) return;
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== 'null' || event.source !== frame || event.data?.type !== handshake.ready) return;
+      ready('frame-signalled');
+    };
+    window.addEventListener('message', receive);
+    // Also request after subscription in case a cached document already loaded.
+    frame.postMessage({ type: handshake.request }, '*');
+    return () => window.removeEventListener('message', receive);
+  }, [uri, loaded, handshake?.ready, handshake?.request, onReady, onEvidence]);
 
-  const openOriginal = () => {
-    if (!/^https?:/i.test(mediaUri)) return;
-    window.open(mediaUri, '_blank', 'noopener,noreferrer');
-  };
-
-  const renderMedia = () => {
-    if (!mediaUri) {
-      return <ViewerError identity={identity} message="Missing artwork source" onRetry={retryOriginal} />;
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    element.muted = muted;
+    if (!playing) {
+      element.pause();
+      return;
     }
+    let retired = false;
+    element.play().catch(() => {
+      if (!retired && !element.error) setPlaying(false);
+    });
+    return () => {
+      retired = true;
+    };
+  }, [uri, muted, playing]);
 
-    if (effectiveType === 'generative') {
-      if (iframeError) {
-        return (
-          <ViewerError identity={identity} message="Unable to load live render" onRetry={retryOriginal} />
-        );
-      }
+  function fullscreen() {
+    const element = iframe.current ?? video.current ?? image.current;
+    element?.requestFullscreen?.().catch(() => {});
+  }
 
+  function renderMedia() {
+    if (!uri && !(showPoster && poster.loaded)) {
       return (
-        <div className="av-stage">
+        <ViewerError
+          identity={identity}
+          message={sources.length ? failures[type] : 'Missing artwork source'}
+          onRetry={retry}
+        />
+      );
+    }
+    const label = descriptions[type];
+    return (
+      <div className="av-stage">
+        {type !== 'generative' && !loaded && !(showPoster && poster.loaded) && (
+          <div className="av-loading" aria-hidden="true">
+            <div className="av-placeholder" />
+          </div>
+        )}
+        {type === 'generative' && (
           <iframe
-            key={`${mediaUri}-${cacheKey}`}
-            ref={iframeRef}
-            src={mediaUri}
+            key={uri}
+            ref={iframe}
+            src={uri}
             referrerPolicy="no-referrer"
             className="av-fill"
             sandbox={
@@ -410,245 +308,98 @@ function Surface({
             allowFullScreen
             title={artLabel}
             loading="eager"
-            onLoad={() => {
-              if (handshake) {
-                iframeRef.current?.contentWindow?.postMessage({ type: handshake.request }, '*');
-                return;
-              }
-              setIframeLoaded(true);
-              reportReady('frame-loaded');
+            onLoad={(event) => {
+              if (handshake) event.currentTarget.contentWindow?.postMessage({ type: handshake.request }, '*');
+              else ready('frame-loaded');
             }}
-            onError={() => failOrTryNextSource(setIframeError)}
+            onError={original.advance}
           />
-
-          {showControls && iframeLoaded ? (
-            <div className="av-controls">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  requestFullscreen();
-                }}
-                className="av-icon"
-                aria-label="View live artwork fullscreen"
-              >
-                <Maximize size={16} />
-              </button>
-              {/^https?:/i.test(mediaUri) && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    openOriginal();
-                  }}
-                  className="av-icon"
-                  aria-label="Open original live artwork source"
-                >
-                  <ExternalLink size={16} />
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
-      );
-    }
-
-    if (effectiveType === 'video') {
-      if (videoError) {
-        return (
-          <ViewerError identity={identity} message="Unable to play original video" onRetry={retryOriginal} />
-        );
-      }
-
-      return (
-        <div className="av-stage">
-          <LoadingPlane active={!videoLoaded} />
-          <motion.video
-            key={cacheKey + '/' + mediaUri}
-            ref={videoRef}
-            src={mediaUri}
-            poster={posterUri}
-            className={'av-fill ' + objectFit}
+        )}
+        {type === 'video' && (
+          <video
+            key={uri}
+            ref={video}
+            src={uri}
+            poster={poster.uri}
+            className={'av-fill ' + fitClass}
             loop
-            muted={isVideoMuted}
-            autoPlay={isVideoPlaying}
-            controls={false}
+            muted={muted}
+            autoPlay={playing}
             playsInline
-            onCanPlay={() => {
-              setVideoLoaded(true);
-              reportReady('video-loaded');
-            }}
-            onLoadedData={() => {
-              setVideoLoaded(true);
-              reportReady('video-loaded');
-            }}
-            onError={() => failOrTryNextSource(setVideoError)}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: videoLoaded ? 1 : 0 }}
-            transition={{ duration: 0.35 }}
+            onCanPlay={() => ready('video-loaded')}
+            onLoadedData={() => ready('video-loaded')}
+            onError={original.advance}
           />
-
-          {showControls && videoLoaded ? (
-            <div className="av-controls av-video">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setIsVideoPlaying((value) => !value);
-                }}
-                className="av-icon"
-                aria-label={isVideoPlaying ? 'Pause video' : 'Play video'}
-              >
-                {isVideoPlaying ? <Pause size={16} /> : <Play size={16} />}
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setIsVideoMuted((value) => !value);
-                }}
-                className="av-icon"
-                aria-label={isVideoMuted ? 'Unmute video' : 'Mute video'}
-              >
-                {isVideoMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  requestFullscreen();
-                }}
-                className="av-icon"
-                aria-label="View video fullscreen"
-              >
-                <Maximize size={16} />
-              </button>
-              {/^https?:/i.test(mediaUri) && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    openOriginal();
-                  }}
-                  className="av-icon"
-                  aria-label="Open original video source"
-                >
-                  <ExternalLink size={16} />
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
-      );
-    }
-
-    if (imageError && !imagePosterLoaded && !imagePosterAvailable) {
-      return (
-        <ViewerError identity={identity} message="Unable to load original image" onRetry={retryOriginal} />
-      );
-    }
-
-    return (
-      <div className="av-stage">
-        <LoadingPlane active={!imageLoaded && !imagePosterLoaded} />
-        {imagePosterAvailable ? (
-          <motion.img
-            src={posterUri}
+        )}
+        {showPoster && (
+          <img
+            key={'poster/' + poster.uri}
+            src={poster.uri}
             alt=""
             aria-hidden="true"
-            className={'av-fill av-absolute ' + objectFit}
+            referrerPolicy="no-referrer"
+            className={'av-fill av-absolute ' + fitClass}
             onLoad={() => {
-              setImagePosterLoaded(true);
-              reportReady('poster-loaded');
+              poster.ready();
+              if (!loaded) onEvidence?.('poster-loaded');
             }}
-            onError={() => {
-              const hasMorePosterSources = posterSourceIndex < posterSourceCandidates.length - 1;
-              if (hasMorePosterSources) {
-                setPosterSourceIndex((value) => value + 1);
-                setImagePosterLoaded(false);
-              } else {
-                setImagePosterError(true);
-              }
-            }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: imagePosterLoaded ? 1 : 0 }}
-            transition={{ duration: 0.2 }}
+            onError={poster.advance}
           />
-        ) : null}
-        <motion.img
-          key={cacheKey + '/' + mediaUri}
-          ref={imageRef}
-          src={mediaUri}
-          referrerPolicy="no-referrer"
-          alt={artLabel}
-          className={'av-fill av-absolute ' + objectFit}
-          onLoad={() => {
-            setImageLoaded(true);
-            reportReady('image-loaded');
-          }}
-          onError={() => {
-            const action = getOriginalImageFailureAction({
-              hasMoreOriginalSources: sourceIndex < sourceCandidates.length - 1,
-              posterAvailable: imagePosterAvailable,
-            });
-            if (action === 'try-next-source' || action === 'terminal-error') {
-              failOrTryNextSource(setImageError);
-            } else {
-              setImageError(true);
-            }
-          }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: imageLoaded ? 1 : 0 }}
-          transition={{ duration: 0.35 }}
-        />
-        {showControls && imageLoaded ? (
-          <div className="av-controls">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                requestFullscreen();
-              }}
-              className="av-icon"
-              aria-label="View image fullscreen"
-            >
-              <Maximize size={16} />
-            </button>
-            {/^https?:/i.test(mediaUri) && (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  openOriginal();
-                }}
-                className="av-icon"
-                aria-label="Open original image source"
-              >
-                <ExternalLink size={16} />
-              </button>
+        )}
+        {type === 'image' && uri && (
+          <img
+            key={uri}
+            ref={image}
+            src={uri}
+            referrerPolicy="no-referrer"
+            alt={artLabel}
+            className={'av-fill av-absolute ' + fitClass}
+            style={{ opacity: loaded ? 1 : 0 }}
+            onLoad={() => ready('image-loaded')}
+            onError={original.advance}
+          />
+        )}
+        {showControls && loaded && (
+          <div className={type === 'video' ? 'av-controls av-video' : 'av-controls'}>
+            {type === 'video' && (
+              <>
+                <Control
+                  label={playing ? 'Pause video' : 'Play video'}
+                  icon={playing ? 'pause' : 'play'}
+                  action={() => setPlaying((v) => !v)}
+                />
+                <Control
+                  label={muted ? 'Unmute video' : 'Mute video'}
+                  icon={muted ? 'muted' : 'sound'}
+                  action={() => setMuted((v) => !v)}
+                />
+              </>
+            )}
+            <Control label={'View ' + label + ' fullscreen'} icon="fullscreen" action={fullscreen} />
+            {/^https?:/i.test(uri) && (
+              <Control
+                label={'Open original ' + label + ' source'}
+                icon="external"
+                action={() => window.open(uri, '_blank', 'noopener,noreferrer')}
+              />
             )}
           </div>
-        ) : null}
+        )}
       </div>
     );
-  };
-
+  }
   return (
-    <motion.div
+    <div
       className={['av-viewer', onClick && 'av-link', className].filter(Boolean).join(' ')}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.35 }}
       onClick={onClick}
       data-onchain-art-viewer
-      data-media-type={effectiveType}
+      data-media-type={type}
       data-chain={identity?.chain || undefined}
       data-contract={identity?.contract || undefined}
       data-token-id={identity?.tokenId || undefined}
     >
       {renderMedia()}
-    </motion.div>
+    </div>
   );
 }
-
-export type {GraphicsCapabilities,PlaybackObservation,PlaybackReport} from './diagnostics';
+export type { GraphicsCapabilities, PlaybackObservation, PlaybackReport } from './diagnostics';
