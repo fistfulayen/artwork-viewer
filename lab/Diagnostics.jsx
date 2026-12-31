@@ -16,6 +16,7 @@ export function Diagnostics({ status, medium, started, onClose }) {
   const [now, tick] = useState(Date.now);
   const [gpu, setGpu] = useState(null);
   useEffect(() => {
+    const opener = document.activeElement;
     ref.current.showModal();
     const timer = setInterval(() => tick(Date.now()), 1000);
     let active = true;
@@ -38,6 +39,10 @@ export function Diagnostics({ status, medium, started, onClose }) {
     return () => {
       active = false;
       clearInterval(timer);
+      // React removes the dialog on close, which can drop focus to the body
+      // instead of returning it to the button that opened diagnostics.
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected)
+        opener.focus();
     };
   }, []);
   const elapsed = Math.max(0, Math.floor((now - started) / 1000));
