@@ -86,6 +86,10 @@ test('standalone gallery and agent CLI work outside the checkout on desktop and 
     await p.goto(pathToFileURL(join(dir, 'solo.html')).href);
     assert.equal(await p.locator('h1').innerText(), title);
     assert.equal(await p.locator('.row strong').innerText(), title);
+    await press('▶ Play 1');
+    await p.locator('footer small').filter({ hasText: 'Frame only' }).waitFor();
+    await p.keyboard.press('ArrowRight');
+    assert.match(await p.locator('footer small').innerText(), /Frame only/);
     assert.deepEqual(errors, []);
     await p.close();
   }

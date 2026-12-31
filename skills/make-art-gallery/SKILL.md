@@ -15,7 +15,7 @@ Alternatively, use the standalone `gallery.mjs` and `SHA256SUMS` from the [offic
 
 ## Make the file
 
-Use only the supplied public addresses. The indexer sees the address. Bare 0x addresses mean Ethereum. For Base prefix the address with `base:`. For an explicitly requested second network repeat the address with its other prefix. Tezos addresses are case sensitive. Ask for the public address if only a name is known and you cannot verify its resolution.
+Use only the supplied public addresses. The indexer sees the address. An unsolicited token can link a viewer’s IP address to their wallet when played, even by shuffle or timer. Recommend a mix of trusted works. Bare 0x addresses mean Ethereum. For Base prefix the address with `base:`. For an explicitly requested second network repeat the address with its other prefix. Tezos addresses are case sensitive. Ask for the public address if only a name is known and you cannot verify its resolution.
 
 Pass each value as a separate argument, using an argument array or proper shell quoting. Choose a new private output path outside source control. Example with environment variables holding public addresses:
 

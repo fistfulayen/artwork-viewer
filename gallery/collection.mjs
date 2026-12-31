@@ -103,7 +103,7 @@ export function edition(chain, row) {
   };
 }
 
-export function collection() {
+export function collection({ deduplicate = true } = {}) {
   const items = [],
     issues = {},
     seen = new Set();
@@ -112,7 +112,8 @@ export function collection() {
     issues[reason] = (issues[reason] ?? 0) + 1;
   }
   function add(value) {
-    if (value?.issue && !value.source) return skip(value.issue);
+    if (value?.issue && !value.source && ['flagged', 'invalid-holding', 'no-original'].includes(value.issue))
+      return skip(value.issue);
     if (typeof value?.source !== 'string') return skip('unsupported-source');
     let track;
     try {
@@ -134,11 +135,12 @@ export function collection() {
       collection: text(value.collection),
     };
     if (identity) {
+      if (Object.values(identity).some((x) => !x || text(x) !== x)) return skip('invalid-identity');
       const { chain, tokenId } = identity;
       const contract = evm.test(identity.contract) ? identity.contract.toLowerCase() : identity.contract;
       item.provenance = { contract: { chain, address: contract, tokenId } };
       const key = JSON.stringify([chain, contract, tokenId]);
-      if (seen.has(key)) return skip('duplicate');
+      if (deduplicate && seen.has(key)) return skip('duplicate');
       seen.add(key);
     }
     bytes += Buffer.byteLength(JSON.stringify(item)) + 1;

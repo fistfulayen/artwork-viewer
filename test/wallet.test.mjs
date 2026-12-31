@@ -124,3 +124,28 @@ test('no redirects, bounded retries and no credential-bearing error output', asy
     /HTTP 401/,
   );
 });
+
+test('a curated playlist keeps its repeats and rejects malformed identity labels', () => {
+  const list = collection({ deduplicate: false });
+  const work = edition('ethereum', evm);
+  list.add(work);
+  list.add(work);
+  list.add({ ...work, provenance: { contract: { chain: 'ethereum', address, tokenId: '1\u202e2' } } });
+  assert.equal(list.items.length, 2);
+  assert.equal(list.issues['invalid-identity'], 1);
+});
+test('a rate limit recovers without changing destination', async () => {
+  const url = query(tezos);
+  const waits = [];
+  const values = [429, 200];
+  const result = await page(
+    url,
+    async (input) => {
+      assert.equal(input, url);
+      return new Response('[]', { status: values.shift() });
+    },
+    async (ms) => waits.push(ms),
+  );
+  assert.deepEqual(result, []);
+  assert.deepEqual(waits, [1000]);
+});

@@ -32,7 +32,7 @@ I have a lot of art I haven’t seen in a while. I’d like to put some of it on
 
 To do that with your own collection, give your coding agent this prompt with your public addresses.
 
-> Use the [Make an Art Gallery skill](https://github.com/fistfulayen/artwork-viewer/blob/main/skills/make-art-gallery/SKILL.md) to make me a private gallery called “After Hours”. Combine these public wallets, keep one copy of each edition and give me an HTML file I can open and shuffle. My addresses are …
+> Use the [Make an Art Gallery skill](https://github.com/fistfulayen/artwork-viewer/blob/v0.4.0/skills/make-art-gallery/SKILL.md) to make me a private gallery called “After Hours”. Combine these public wallets, keep one copy of each edition and give me an HTML file I can open and shuffle. My addresses are …
 
 No signing. Tezos works without a key. Ethereum and Base use an Alchemy key set locally or a playlist your agent already has. Keep credentials out of chat. The file starts with a list so you can pick works you trust. [How it works, privacy and the command line](docs/gallery.md).
 

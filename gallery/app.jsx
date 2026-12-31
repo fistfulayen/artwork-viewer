@@ -16,8 +16,8 @@ const all = items.map((_, i) => i);
 const labels = { generative: 'Web', image: 'Image', video: 'Video' };
 const num = (n) => String(n).padStart(2, '0');
 const credit = (item) => item.artist || item.collection || (demo ? 'Playback Lab' : '');
-const prompt =
-  'Make me a private gallery using https://github.com/fistfulayen/artwork-viewer/blob/main/skills/make-art-gallery/SKILL.md. Call it “After Hours”. Give me a local HTML file I can open, shuffle and pick favorites from. My public addresses are …';
+const agentPrompt =
+  'Make me a private gallery using https://github.com/fistfulayen/artwork-viewer/blob/v0.4.0/skills/make-art-gallery/SKILL.md. Call it “After Hours”. Give me a local HTML file I can open, shuffle and pick favorites from. My public addresses are …';
 function shuffled(indices) {
   const copy = [...indices];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -92,11 +92,11 @@ function AgentPrompt() {
         Send this to your coding agent with public addresses. No signing. Tezos works directly. Ethereum and
         Base need an Alchemy key in the agent’s environment or a collection export.
       </p>
-      <textarea aria-label="Agent prompt" readOnly ref={input} value={prompt} />
+      <textarea aria-label="Agent prompt" readOnly ref={input} value={agentPrompt} />
       <button
         onClick={async () => {
           try {
-            await navigator.clipboard.writeText(prompt);
+            await navigator.clipboard.writeText(agentPrompt);
             setCopied(true);
           } catch {
             input.current.select();
@@ -110,14 +110,15 @@ function AgentPrompt() {
 }
 function Player({ queue, start, back, star }) {
   const [pos, setPos] = useState(start);
-  const [seconds, delay] = useState(0);
-  const [full, expand] = useState(false);
-  const [evidence, note] = useState('Loading');
+  const [seconds, setSeconds] = useState(0);
+  const [full, setFull] = useState(false);
+  const [evidence, setEvidence] = useState('Loading');
   const stage = useRef(null);
   const i = queue[pos],
     item = items[i];
   function step(n) {
-    note('Loading');
+    if (queue.length === 1) return;
+    setEvidence('Loading');
     setPos((p) => (p + n + queue.length) % queue.length);
   }
   useEffect(() => {
@@ -125,7 +126,7 @@ function Player({ queue, start, back, star }) {
       if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('select,input')) return;
       if (e.key === 'ArrowRight') step(1);
       if (e.key === 'ArrowLeft') step(-1);
-      if (e.key === 'Escape') full ? expand(false) : back();
+      if (e.key === 'Escape') full ? setFull(false) : back();
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -142,7 +143,11 @@ function Player({ queue, start, back, star }) {
         <small>
           {num(pos + 1)} / {num(queue.length)}
         </small>
-        <select aria-label="Auto advance" value={seconds} onChange={(e) => delay(Number(e.target.value))}>
+        <select
+          aria-label="Auto advance"
+          value={seconds}
+          onChange={(e) => setSeconds(Number(e.target.value))}
+        >
           <option value="0">Manual</option>
           <option value="30">30 sec</option>
           <option value="120">2 min</option>
@@ -153,7 +158,7 @@ function Player({ queue, start, back, star }) {
             try {
               await stage.current.requestFullscreen();
             } catch {
-              expand(true);
+              setFull(true);
             }
           }}
         >
@@ -168,11 +173,11 @@ function Player({ queue, start, back, star }) {
           posterPolicy="never"
           stallTimeoutMs={90000}
           showControls={item.type === 'video'}
-          onEvidence={(e) => note(e.startsWith('frame') ? 'Frame only' : 'Loaded')}
-          onTerminalError={() => note('Failed')}
+          onEvidence={(e) => setEvidence(e.startsWith('frame') ? 'Frame only' : 'Loaded')}
+          onTerminalError={() => setEvidence('Failed')}
         />
         {full && (
-          <button className="exit" onClick={() => expand(false)}>
+          <button className="exit" onClick={() => setFull(false)}>
             Close
           </button>
         )}
@@ -196,9 +201,9 @@ function Player({ queue, start, back, star }) {
 function Gallery() {
   const [mix, setMix] = useState([]);
   const [only, setOnly] = useState(false);
-  const [search, find] = useState('');
-  const [play, open] = useState(null);
-  const [limit, more] = useState(50);
+  const [search, setSearch] = useState('');
+  const [play, setPlay] = useState(null);
+  const [limit, setLimit] = useState(50);
   function star(i) {
     const liked = mix.includes(i);
     return (
@@ -215,7 +220,7 @@ function Gallery() {
       </button>
     );
   }
-  if (play) return <Player {...play} back={() => open(null)} star={star} />;
+  if (play) return <Player {...play} back={() => setPlay(null)} star={star} />;
   const list = (only ? mix : all).filter((i) => {
     const item = items[i],
       ref = item.provenance?.contract;
@@ -234,8 +239,8 @@ function Gallery() {
   });
   function tab(value) {
     setOnly(value);
-    find('');
-    more(50);
+    setSearch('');
+    setLimit(50);
   }
   return (
     <div className="library">
@@ -265,7 +270,7 @@ function Gallery() {
           <p>
             {demo
               ? 'Pick a work to play. Tap ♡ to make a mix in the order you want.'
-              : 'Only play works you trust. Artwork code and media can contact external sites. Tap ♡ to build a mix.'}
+              : 'Anyone can send you a token. Play only trusted works. External hosts can see your IP. Tap ♡ to build a mix.'}
           </p>
           {mix.length > 0 && (
             <p>
@@ -276,10 +281,14 @@ function Gallery() {
             </p>
           )}
           <div className="actions">
-            <button className="play" disabled={!list.length} onClick={() => open({ queue: list, start: 0 })}>
+            <button
+              className="play"
+              disabled={!list.length}
+              onClick={() => setPlay({ queue: list, start: 0 })}
+            >
               ▶ Play {list.length}
             </button>
-            <button disabled={list.length < 2} onClick={() => open({ queue: shuffled(list), start: 0 })}>
+            <button disabled={list.length < 2} onClick={() => setPlay({ queue: shuffled(list), start: 0 })}>
               Shuffle
             </button>
             <input
@@ -288,8 +297,8 @@ function Gallery() {
               placeholder="Find a work…"
               value={search}
               onChange={(e) => {
-                find(e.target.value);
-                more(50);
+                setSearch(e.target.value);
+                setLimit(50);
               }}
             />
           </div>
@@ -299,7 +308,7 @@ function Gallery() {
               ref = item.provenance?.contract;
             return (
               <div className="row" key={i}>
-                <button className="pick" onClick={() => open({ queue: list, start: n })}>
+                <button className="pick" onClick={() => setPlay({ queue: list, start: n })}>
                   <small>{num(n + 1)}</small>
                   <span className="track">
                     <strong>{item.title}</strong>
@@ -313,7 +322,7 @@ function Gallery() {
               </div>
             );
           })}
-          {limit < list.length && <button onClick={() => more(limit + 50)}>Show more</button>}
+          {limit < list.length && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
           {Object.keys(issues).length > 0 && (
             <details>
               <summary>Skipped records</summary>
