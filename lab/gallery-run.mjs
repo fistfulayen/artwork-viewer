@@ -42,7 +42,6 @@ function reviewItems({ slots, report }, batch) {
     if (slot.issue) reasons.add(slot.issue);
     else {
       if (!report || !Number.isInteger(slot.local)) throw new SetupError('Missing batch evidence.');
-      if (report.failure) reasons.add(report.failure);
       const rows = report.rows.filter((row) => row.index === slot.local);
       if (rows.length !== report.cycles + 1) reasons.add('incomplete');
       for (const row of rows) {
@@ -85,8 +84,9 @@ async function checkpoint(file, record) {
     throw new SetupError(
       'Cannot commit checkpoint. Check directory access, hard link support and concurrent runs.',
     );
+  } finally {
+    await unlink(temp);
   }
-  await unlink(temp);
 }
 
 // A checkpoint represents a particular ordered selection and playback plan.
@@ -116,7 +116,12 @@ export async function runGallery(
     const file = join(directory, 'batch-' + String(offset).padStart(6, '0') + '.json');
     let record = resume ? await read(file) : null;
     if (record) {
-      if (record.key !== key || record.offset !== offset || record.slots?.length !== batch.length)
+      if (
+        record.report?.failure ||
+        record.key !== key ||
+        record.offset !== offset ||
+        record.slots?.length !== batch.length
+      )
         throw new SetupError('Incompatible batch checkpoint.');
     } else {
       const result = await inspect(batch, options);

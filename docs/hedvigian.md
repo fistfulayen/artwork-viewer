@@ -34,13 +34,17 @@ Use `--batch 2` with `--start N --limit 2` to investigate an adjacent pair. Add 
 
 ## Stop, resume and review
 
+A missing artwork record (HTTP 404) goes on the review list. If the gallery API stops responding, sends a rate limit (429) or returns a server error, the harness retries twice. Each request has a 30-second timeout. If those retries fail, the harness stops without marking the batch complete. Once the service recovers, resume to retry the batch.
+
 Stop with Ctrl+C. Repeat the command with the same options and add `--resume`.
 
 ```sh
 npm run hedvigian -- --all --out ../long-play --resume
 ```
 
-The output directory must be new for a fresh run. The parent must exist. Resume checks the ordered placement list and playback options, then reuses completed batch files. If the browser or GPU check fails, the run stops. Measurements go into a separate `interrupted-*.json` file. Resume retries that batch. Checkpoints require a local filesystem with hard links. Files ending in `.partial` are never treated as completed work. Keep the same machine and checkout. Resume preserves historical measurements, including failures. For a fresh test of changed media, use a new directory. A URL fingerprint cannot detect different bytes served from the same address.
+The output directory must be new for a fresh run. The parent must exist. Resume checks the ordered placement list and playback options, then reuses completed batch files. If the browser or GPU check fails, the run stops. Measurements go into a separate `interrupted-*.json` file. Resume retries that batch. If a particular work keeps crashing the browser, narrow the range with `--start N --limit 1` in a fresh directory. You can continue from the following index in another directory. Keep the failed batch for investigation.
+
+Checkpoints require a local filesystem with hard links. Files ending in `.partial` are never treated as completed work. Keep the same machine and checkout. Resume preserves historical measurements, including failures. For a fresh test of changed media, use a new directory. A URL fingerprint cannot detect different bytes served from the same address.
 
 - **inventory.json** records each placement and its index within the selected show or whole collection. A range retains its original indices.
 - **batch-000000.json** and subsequent files contain the full [Playback Lab reports](testing.md) and a slot map. Match a slot’s `local` to the report row’s `index`. A slot with only an issue never ran. Batch filenames count positions within the requested range.

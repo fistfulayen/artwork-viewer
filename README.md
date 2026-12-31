@@ -59,6 +59,8 @@ Run `npm run build:lab` for a single HTML file at `site/index.html`. The interac
 
 After the [first audit](#first-audit), try this from the latest [source checkout](https://github.com/fistfulayen/artwork-viewer). The gallery harness was added after the RC2 archives.
 
+These commands use [Hedvigian](https://www.hedvigian.com/) online. Playback executes third-party art. Use an isolated machine and check the [network permissions, report format and resume rules](docs/hedvigian.md) first. Keep reports out of Git. The repository ships no collection artwork.
+
 ```sh
 npm run hedvigian -- --show andreas-gysin --limit 2 --cycles 2 --out ../first-listen
 ```
@@ -71,8 +73,6 @@ Want the whole thing? The first command lists the public exhibitions. The second
 npm run hedvigian -- --list
 npm run hedvigian -- --all --out ../long-play
 ```
-
-These commands use [Hedvigian](https://www.hedvigian.com/) online. Playback executes third-party art. Use an isolated machine and check the [network permissions, report format and resume rules](docs/hedvigian.md) first. Keep reports out of Git. The repository ships no collection artwork.
 
 ## Bring your own work
 

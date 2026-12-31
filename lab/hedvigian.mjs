@@ -37,10 +37,15 @@ export async function publicJson(path, request = fetch, wait = sleep) {
       return JSON.parse(Buffer.concat(chunks).toString('utf8'));
     }
     await response?.body?.cancel();
+    // A withdrawn edition is a finding. A gallery outage must not turn
+    // every remaining edition into a permanent failed checkpoint.
+    if (response?.status === 404 && url.pathname.startsWith('/api/artworks/')) return null;
     if (response && response.status < 500 && response.status !== 429) break;
     if (attempt < 2) await wait(1000 * 2 ** attempt);
   }
-  throw new SetupError('Gallery request failed.');
+  throw new SetupError(
+    'Gallery request failed. Check connectivity and resume an existing run after service recovers.',
+  );
 }
 
 function verify(ok) {
@@ -131,7 +136,7 @@ function transport(uri, type) {
 export async function resolveEdition(entry, get = publicJson, origins = []) {
   const { slug, show } = entry;
   const path = '/api/artworks/' + encodeURIComponent(slug) + '?show=' + encodeURIComponent(show);
-  const data = await get(path).catch(() => null);
+  const data = await get(path);
   if (!data) return { issue: 'lookup-failed' };
   const ref = data?.label?.token;
   if (

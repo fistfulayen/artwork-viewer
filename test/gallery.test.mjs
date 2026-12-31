@@ -1,4 +1,3 @@
-import { observation } from '../lab/report.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
@@ -6,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gallery, inventory, resolveEdition, publicJson } from '../lab/hedvigian.mjs';
 import { inspectBatch, runGallery } from '../lab/gallery-run.mjs';
+import { observation } from '../lab/report.mjs';
+
 const evm = '0x' + 'b'.repeat(40);
 const tezos = 'KT1' + 'AcB'.repeat(11);
 const cid = 'Qm' + 'a'.repeat(44);
@@ -25,8 +26,8 @@ test('published membership includes entries past 1,000, repeats, and case-sensit
     { slug: 'two', holdingIds: [ids[0]], holdingsCount: 1 },
     {
       slug: 'three',
-      holdingIds: [tezos.toLowerCase() + ':9007199254740993', tezos.toLowerCase() + ':2'],
-      holdingsCount: 2,
+      holdingIds: [tezos.toLowerCase() + ':9007199254740993', tezos.toLowerCase() + ':2', ids[0]],
+      holdingsCount: 3,
     },
   ];
   const paths = [];
@@ -35,14 +36,21 @@ test('published membership includes entries past 1,000, repeats, and case-sensit
     if (path === '/api/groups?public=1') return groups;
     assert(path.startsWith('/api/sequence?show=three&'));
     return {
-      artworks: [{ slug: tezos + '-' + (path.endsWith('offset=0') ? '2' : '9007199254740993') }],
-      total: 2,
+      artworks: [
+        {
+          slug: path.endsWith('offset=2')
+            ? evm.toUpperCase() + '-0'
+            : tezos + '-' + (path.endsWith('offset=0') ? '2' : '9007199254740993'),
+        },
+      ],
+      total: 3,
     };
   });
-  assert.equal(entries.length, 1004);
+  assert.equal(entries.length, 1005);
   assert.equal(entries[0].slug, entries[1001].slug);
   assert.equal(entries[1002].slug, tezos + '-9007199254740993');
-  assert.equal(paths.length, 3);
+  assert.equal(entries[1004].slug, entries[0].slug);
+  assert.equal(paths.length, 4);
   assert.deepEqual(await inventory(async () => groups, 'two'), [{ ...item(0), show: 'two' }]);
   await assert.rejects(
     inventory(async (path) => (path.startsWith('/api/groups') ? groups : { artworks: [], total: 2 })),
@@ -64,6 +72,10 @@ test('direct original only, exact seed, transport policy, identity checks and al
   const { track } = await resolveEdition(item(7), get);
   assert.equal(track.source, gallery + '/api/render/ipfs/' + cid + '/dir/index.html' + seed);
   assert.equal(track.identity.chain, 'base');
+  assert.equal(
+    (await resolveEdition(item(7), async () => documentFor(7, 'ipfs://' + cid + seed))).track.source,
+    gallery + '/api/render/ipfs/' + cid + seed,
+  );
   const signed = source + '-private';
   const resolve = (uri) => resolveEdition(item(7), async () => documentFor(7, uri));
   assert.equal(
@@ -85,9 +97,9 @@ test('direct original only, exact seed, transport policy, identity checks and al
   );
   assert.equal(
     (
-      await resolveEdition(item(7), async () => {
-        throw Error('private');
-      })
+      await resolveEdition(item(7), (path) =>
+        publicJson(path, async () => new Response(null, { status: 404 })),
+      )
     ).issue,
     'lookup-failed',
   );
@@ -208,6 +220,7 @@ test('gallery metadata stays on the public API, bounds bodies and retries only t
     '//outside.invalid/api/groups',
     '/api/../login',
     '/admin',
+    'https://user@www.hedvigian.com/api/groups',
   ])
     await assert.rejects(publicJson(invalid, request), /Invalid API/);
   assert.equal(codes.length, 3);
@@ -286,6 +299,42 @@ test('session loss stops immediately and resume retries the interrupted batch wi
     const { flagged } = JSON.parse(await readFile(join(directory, 'review.json'), 'utf8'));
     assert.deepEqual(flagged[0].reasons, ['not-run', 'sequence-interrupted']);
     assert.deepEqual(flagged[1].reasons, ['incomplete', 'failed', 'http-error', 'http-502', 'navigation']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a gallery outage pauses the run without checkpointing missing editions', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gallery-'));
+  try {
+    const directory = join(dir, 'run');
+    const config = { directory, entries: [item(0), item(1)], batchSize: 1, options: { origins: [] } };
+    let requests = 0;
+    const offline = (path) =>
+      publicJson(
+        path,
+        async () => {
+          requests++;
+          throw new Error('offline');
+        },
+        async () => {},
+      );
+    const inspect = (batch, options) =>
+      inspectBatch(batch, options, offline, async () => assert.fail('No originals'));
+    await assert.rejects(
+      runGallery(config, inspect, () => {}),
+      /request failed/,
+    );
+    assert.equal(requests, 3);
+    assert.deepEqual(await readdir(directory), ['inventory.json']);
+    const restored = (batch, options) =>
+      inspectBatch(batch, options, async () => documentFor(batch[0].index, ''));
+    assert.equal(await runGallery({ ...config, resume: true }, restored, () => {}), 1);
+    const review = JSON.parse(await readFile(join(directory, 'review.json'), 'utf8'));
+    assert.deepEqual(
+      review.flagged.map((x) => x.reasons),
+      [['missing-media'], ['missing-media']],
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
