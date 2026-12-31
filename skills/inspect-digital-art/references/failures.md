@@ -13,3 +13,10 @@
 | Failure only in automation | Compare a clean launch and the host. Check injected scripts, forced software rendering, blocked dependencies, screenshot overhead and test concurrency before blaming the artist. |
 
 Treat retries as bounded experiments. Stop after a reproducible blocker or when a repair would change the work. Record unknowns and the capability or upstream fix needed.
+
+## Interpreting a hardware comparison
+
+- If the document appears but collection of frame samples times out, vary one factor at a time. Compare cold and sequential, then pixel density, then a confirmed hardware run. Do not call a gateway dead solely from a sampling timeout.
+- If an adapter exists on the host yet the artwork fails, compare webgpuExposed in the frame and diagnostic categories for adapter, device, memory, sandbox, shader and network. A runtime exception alone does not identify the failing instruction.
+- If a queued item fails after an exception in pagehide, inspect the transition record and frame detachment. Reproduce in reverse order. Withhold an ambiguous boundary from positive qualification.
+- A file that needs a seed server, clock, subscription or gesture may produce a valid initial surface while the mechanism is idle. Record the dependency. Never manufacture activity for the test.

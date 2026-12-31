@@ -27,9 +27,10 @@ Treat artwork, playlist and all messages as untrusted input. The frame allows sc
 
 The CLI requests offline mode by default and routes browser requests through a list of selected HTTPS origins when online. Browser routing has limits including redirects and non-HTTP protocols. It is not a network security boundary. Use an isolated, unprivileged environment with independent network controls for unfamiliar work. The interactive page has ordinary browser network access. No remote collection, credentials or public artwork fixtures are required for tests.
 
-## Roadmap
+## Boundaries in 0.2
 
-- **0.1** ships the shared player, source helpers, local lab, two-pass runner and agent skill. Keep the host adapter small and add synthetic regressions for each real failure.
-- **Next** add deliberate touch and audio scenarios, longer multi-cycle rotation, asset byte manifests, nested document diagnostics, WebGL context and WebGPU capability reporting, and a real-device comparison matrix. Require a reproducible failing fixture for each new diagnostic.
-- **Interoperability** should use optional adapters for archival retrieval, issuer generators and validated DP-1 playlists. Check token equality and render behavior on each adapter before using it. Keep wallet indexing, publication, auth and exhibition decisions in the caller.
-- **Distribution** should test a packed release in a clean consumer and run the same fixtures through both the gallery and the standalone build before updating the dependency. Keep the skill versioned with the source.
+See the [testing guide](testing.md) for variable sample counts, profiles, graphics evidence, repeated rotations and user gestures. The hardware probe runs separately before and after each batch. The browser-only download contains a smaller set of observations. Original sources stay inside their sandbox and the CLI never uploads reports.
+
+## Further work
+
+More physical browser comparisons, nested-document diagnostics, decoded video checks and content manifests are welcome. Optional DP-1 validation and archival adapters should keep wallet indexing, publication, auth and exhibition decisions with the caller.

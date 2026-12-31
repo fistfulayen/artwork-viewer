@@ -650,3 +650,5 @@ function Surface({
     </motion.div>
   );
 }
+
+export type {GraphicsCapabilities,PlaybackObservation,PlaybackReport} from './diagnostics';

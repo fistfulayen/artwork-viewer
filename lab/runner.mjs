@@ -1,10 +1,13 @@
 import { chromium, webkit } from 'playwright';
 import { createHash } from 'node:crypto';
+import { inspectGraphics } from './metal.mjs';
+import { observationPlans } from './profiles.mjs';
+import { observe, evidence } from './observations.mjs';
 import sharp from 'sharp';
 import { shell } from './shell.mjs';
 
 const digest = (value) => createHash('sha256').update(value).digest('hex');
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+import { setTimeout as sleep } from 'node:timers/promises';
 // A direct image or video belongs to the lab's main frame. Only navigations
 // away from the trusted shell need to be confined to child frames.
 export function allowedRequest(request, mainFrame, allowed) {
@@ -60,7 +63,7 @@ export function outcome(row) {
   if (row.numberedImages) return 'inspect-image-sequence';
   if (row.recorded) return row.type === 'video' ? 'recorded-media' : 'inspect-embedded-media';
   if (row.type === 'image') return 'image-loaded';
-  if (!row.surface || row.changes.length !== 2) return 'inconclusive';
+  if (!row.surface || row.changes.length !== (row.samples ?? 3) - 1) return 'inconclusive';
   if (row.changes.every((n) => n > 150)) return 'motion-observed';
   return 'inspect-still-or-interactive';
 }
@@ -74,13 +77,23 @@ export async function audit(tracks, options = {}) {
     dpr = mobile ? 2.625 : 1,
     engine = 'chromium',
     origins = [],
-    settle = 2300,
-    interval = 1800,
-    deadline = 35000,
+    requireMetal = false,
+    requireHardware = false,
+    headed = false,
+    cycles = 1,
     phases = ['cold', 'sequence'],
     onResult = () => {},
   } = options;
   if (!Number.isFinite(dpr) || dpr < 1 || dpr > 4) throw Error('Expected a device pixel ratio from 1 to 4');
+  const hardware = requireHardware || requireMetal;
+  if (requireMetal && (process.platform !== 'darwin' || engine !== 'chromium' || mobile))
+    throw Error('Metal verification requires desktop Chromium on macOS.');
+  if (hardware && (engine !== 'chromium' || mobile))
+    throw Error('Hardware verification requires desktop Chromium.');
+  const plans = observationPlans(tracks.length, options);
+  const started = Date.now(),
+    transitions = [];
+  let start;
   const html = await shell();
   const viewport = mobile ? { width: 384, height: 800 } : { width: 1160, height: 820 };
   const allowed = new Set(origins);
@@ -88,9 +101,13 @@ export async function audit(tracks, options = {}) {
     engine === 'chromium'
       ? {
           executablePath: process.env.CHROME_BIN,
-          args: ['--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+          headless: !(hardware || headed),
+          ...(hardware ? { chromiumSandbox: true } : {}),
+          args: hardware
+            ? ['--disable-software-rasterizer']
+            : ['--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
         }
-      : {},
+      : { headless: !headed },
   );
   const rows = [];
   async function session(batch, phase, offset) {
@@ -113,32 +130,53 @@ export async function audit(tracks, options = {}) {
     // throws in an opaque HTTPS frame. Use a fresh context and the browser's
     // sandbox, with network policy enforced outside the document.
     const page = await ctx.newPage();
-    page.setDefaultTimeout(deadline);
+    await page.addInitScript(() => {
+      if (window !== window.top)
+        document.addEventListener('webglcontextlost', () => console.debug('CONTEXT_LOST_WEBGL'), true);
+    });
+    page.setDefaultTimeout(Math.max(...plans.map((p) => p.deadline)));
+    const repeats = phase === 'sequence' ? cycles : 1;
     let current = null;
     const requests = new WeakMap();
+    const audioContexts = new Map();
+    if (engine === 'chromium' && options.allowAudio) {
+      const session = await ctx.newCDPSession(page);
+      session.on('WebAudio.contextCreated', ({ context }) =>
+        audioContexts.set(context.contextId, { owner: current, state: context.contextState }),
+      );
+      session.on('WebAudio.contextChanged', ({ context }) => {
+        const entry = audioContexts.get(context.contextId);
+        if (entry) entry.state = context.contextState;
+      });
+      session.on('WebAudio.contextWillBeDestroyed', ({ contextId }) => audioContexts.delete(contextId));
+      await session.send('WebAudio.enable').catch(() => {});
+    }
     const sequences = new WeakMap();
-    const queue = batch.map((track, i) => ({
-      index: offset + i,
-      phase,
-      type: track.type,
-      sourceHash: digest(track.source),
-      issues: [],
-      changes: [],
-      recorded: track.type === 'video' || /^data:image\/(?:gif|apng)[;,]/i.test(track.source),
-    }));
+    const queue = Array.from({ length: batch.length * repeats }, (_, slot) => {
+      const i = slot % batch.length,
+        track = batch[i],
+        plan = plans[offset + i];
+      return {
+        cycle: phase === 'cold' ? 0 : Math.floor(slot / batch.length) + 1,
+        profile: plan.mode,
+        samples: plan.samples,
+        diagnostics: [],
+        timing: { settle: plan.settle, interval: plan.interval, deadline: plan.deadline },
+        index: offset + i,
+        phase,
+        type: track.type,
+        sourceHash: digest(track.source),
+        issues: [],
+        changes: [],
+        recorded: track.type === 'video' || /^data:image\/(?:gif|apng)[;,]/i.test(track.source),
+      };
+    });
     const note = (issue, row = current) => {
       if (row && !row.issues.includes(issue)) row.issues.push(issue);
     };
     page.on('crash', () => note('crash'));
-    page.on('pageerror', () => note('runtime-error'));
-    page.on('console', (message) => {
-      const text = message.text();
-      if (/context lost|CONTEXT_LOST_WEBGL/i.test(text)) note('context-lost');
-      if (/shader.*(fail|error)|no valid shader program|failed to compile/i.test(text)) note('shader-error');
-      if (/refused to (frame|display)|frame-ancestors|x-frame-options/i.test(text)) note('framing-denied');
-      if (/webgpu.*(unavailable|not available|not supported)/i.test(text)) note('webgpu-unavailable');
-    });
-    page.on('request', (req) => requests.set(req, current));
+    const attribution = observe(page, ctx, transitions, note);
+    page.on('request', (req) => requests.set(req, attribution.request(req)));
     page.on('requestfailed', (req) => {
       const row = requests.get(req);
       if (!row || row !== current || req.failure()?.errorText === 'net::ERR_ABORTED') return;
@@ -166,7 +204,7 @@ export async function audit(tracks, options = {}) {
       if (u.href === origin && route.request().frame() === page.mainFrame())
         return route.fulfill({ contentType: 'text/html', body: html });
       if (allowedRequest(route.request(), page.mainFrame(), allowed)) return route.continue();
-      note('origin-blocked');
+      note('origin-blocked', requests.get(route.request()) || current);
       return route.abort('blockedbyclient');
     });
     try {
@@ -177,16 +215,24 @@ export async function audit(tracks, options = {}) {
       await page.waitForFunction(() => typeof window.loadPlaylist === 'function');
       await page.evaluate(() => (document.querySelector('.stage').style.cursor = 'none'));
       const stage = page.locator('.stage');
+      const budget = Math.max(...plans.map((p) => p.deadline));
       const initialEpoch = Number(await stage.getAttribute('data-epoch'));
-      for (let i = 0; i < batch.length; i++) {
+      for (let slot = 0; slot < queue.length; slot++) {
+        const i = slot % batch.length,
+          plan = plans[offset + i],
+          { settle, interval, deadline, samples } = plan;
         const track = batch[i],
           start = Date.now();
-        const epoch = initialEpoch + i + 1;
-        const row = queue[i];
+        const epoch = initialEpoch + slot + 1;
+        const row = queue[slot];
+        attribution.begin(row);
+        let outgoing, frame;
         current = row;
         let timer,
           expired = false,
           advanced = false;
+        const controller = new AbortController();
+        const delay = (ms) => sleep(ms, undefined, { signal: controller.signal });
         const watchdog = new Promise((_, reject) => {
           timer = setTimeout(() => {
             expired = true;
@@ -195,10 +241,10 @@ export async function audit(tracks, options = {}) {
         });
         let step = 'load';
         async function inspect() {
-          if (i === 0)
+          if (slot === 0)
             await page.evaluate(({ items, budget }) => window.loadPlaylist({ items }, budget), {
               items: batch,
-              budget: deadline,
+              budget,
             });
           await page.waitForFunction(
             ({ i, epoch }) => {
@@ -221,18 +267,47 @@ export async function audit(tracks, options = {}) {
           const media = stage
             .locator({ generative: 'iframe', image: 'img', video: 'video' }[track.type])
             .first();
+          outgoing = await media.elementHandle();
           const src = await media.getAttribute('src');
           row.transportHash = digest(src);
           const expected = await page.evaluate((source) => window.resolveArtworkUrl(source), track.source);
           if (src !== expected) note('wrong-source');
-          await wait(settle);
+          await delay(settle);
           if (track.type === 'generative') {
-            const frame = await (await media.elementHandle()).contentFrame();
+            frame = await outgoing.contentFrame();
             if (!frame || frame.url().startsWith('chrome-error:')) {
               note('navigation-failed');
               return;
             }
+            if (plan.gesture) {
+              step = 'gesture';
+              const { type, x, y, targetId } = plan.gesture;
+              const target = targetId ? frame.locator('#' + targetId) : media;
+              const bounds = await media.boundingBox();
+              if (!bounds || expired) throw Error('No gesture surface');
+              const position = targetId ? undefined : { x: bounds.width * x, y: bounds.height * y };
+              if (type === 'tap') await target.tap({ position, timeout: 4000 });
+              else if (type === 'move') await target.hover({ position, timeout: 4000 });
+              else await target.click({ position, timeout: 4000 });
+              row.gesture = type;
+              await delay(plan.mode === 'audio' ? 2000 : 350);
+              if (plan.mode === 'audio')
+                row.audio = (await frame.evaluate(() =>
+                  [...document.querySelectorAll('audio,video')].some(
+                    (m) => !m.paused && !m.muted && m.currentTime > 0,
+                  ),
+                ))
+                  ? 'media-playing'
+                  : 'gesture-sent';
+            }
+            if (
+              plan.mode === 'audio' &&
+              plan.gesture &&
+              [...audioContexts.values()].some((e) => e.owner === row && e.state === 'running')
+            )
+              row.audio = 'context-running';
             const info = await frame.evaluate(() => ({
+              webgpuExposed: !!navigator.gpu,
               surface: document.querySelectorAll('canvas,svg').length,
               recorded:
                 !!document.querySelector('video') ||
@@ -243,6 +318,11 @@ export async function audit(tracks, options = {}) {
                 ),
             }));
             row.surface = info.surface;
+            row.webgpuExposed = info.webgpuExposed;
+            if (plan.webgpu) {
+              if (!info.webgpuExposed || start.webgpuAvailable === false) note('webgpu-unavailable', row);
+              else if (!start.hardwareAdapter) note('webgpu-unconfirmed', row);
+            }
             row.recorded ||= info.recorded;
           }
           if (track.type === 'image' || row.recorded) return;
@@ -253,15 +333,20 @@ export async function audit(tracks, options = {}) {
           }
           step = 'sample';
           let last;
-          for (let j = 0; j < 3; j++) {
+          const sampling = Date.now();
+          for (let j = 0; j < samples; j++) {
+            if (expired) return;
             const raw = await sharp(await page.screenshot({ clip: box, scale: 'css' }))
               .resize(144, 144)
               .removeAlpha()
               .raw()
               .toBuffer();
             if (last) row.changes.push(raw.reduce((n, x, k) => n + Number(Math.abs(x - last[k]) > 5), 0));
+            row.nonuniform ||= raw.some((v, k) => Math.abs(v - raw[k % 3]) > 5);
             last = raw;
-            if (j < 2) await wait(interval);
+            row.observedMs = Date.now() - sampling;
+            if (frame) row.recorded ||= await frame.evaluate(() => !!document.querySelector('video'));
+            if (j + 1 < samples) await delay(interval);
           }
         }
         try {
@@ -271,20 +356,29 @@ export async function audit(tracks, options = {}) {
           note(expired || error?.name === 'TimeoutError' ? 'deadline' : 'inspection-error');
         } finally {
           clearTimeout(timer);
+          controller.abort();
         }
         current = null;
         if (phase === 'sequence') {
           try {
-            if (i + 1 < batch.length) current = queue[i + 1];
+            current = queue[slot + 1] ?? null;
+            attribution.advance(row, current);
             const next = page.getByRole('button', { name: 'Next', exact: true });
             if (mobile) await next.tap({ timeout: 8000 });
             else await next.click({ timeout: 8000 });
             await page.waitForFunction(
-              (old) => Number(document.querySelector('.stage').dataset.epoch) > old,
-              epoch,
+              ({ old, expected }) => {
+                const s = document.querySelector('.stage');
+                return Number(s.dataset.epoch) === old + 1 && Number(s.dataset.index) === expected;
+              },
+              { old: epoch, expected: (i + 1) % batch.length },
               { timeout: 6000 },
             );
             advanced = true;
+            row.detached =
+              (!outgoing || (await outgoing.evaluate((el) => !el.isConnected))) &&
+              (!frame || frame.isDetached());
+            if (!row.detached) note('cleanup-failed', row);
           } catch {
             note('transport-stuck', row);
           }
@@ -292,11 +386,19 @@ export async function audit(tracks, options = {}) {
         }
         row.durationMs = Date.now() - start;
         row.result = outcome(row);
+        row.evidence = evidence(row);
         rows.push(row);
         onResult(row);
         if (expired || (phase === 'sequence' && !advanced)) {
-          for (let k = i + 1; k < batch.length; k++) {
-            const skipped = { phase, index: offset + k, result: 'not-run', issues: ['sequence-interrupted'] };
+          for (let k = slot + 1; k < queue.length; k++) {
+            const skipped = {
+              phase,
+              index: queue[k].index,
+              cycle: queue[k].cycle,
+              evidence: 'not-run',
+              result: 'not-run',
+              issues: ['sequence-interrupted'],
+            };
             rows.push(skipped);
             onResult(skipped);
           }
@@ -308,10 +410,24 @@ export async function audit(tracks, options = {}) {
     }
   }
   try {
+    start = await inspectGraphics(browser, engine, requireMetal);
+    if (hardware && start.acceleration !== 'hardware') throw Error('Could not verify accelerated hardware.');
     if (phases.includes('cold'))
       for (let i = 0; i < tracks.length; i++) await session([tracks[i]], 'cold', i);
     if (phases.includes('sequence')) await session(tracks, 'sequence', 0);
+    const end = await inspectGraphics(browser, engine, requireMetal);
+    const stable =
+      start.acceleration === 'hardware' && end.acceleration === 'hardware' && start.renderer === end.renderer;
+    if (hardware && !stable) throw Error('GPU changed or hardware verification failed.');
     return {
+      schema: 2,
+      os: process.platform,
+      cycles,
+      durationMs: Date.now() - started,
+      transitions,
+      display: mobile ? 'emulated-mobile' : hardware || headed ? 'headed-desktop' : 'headless-desktop',
+      graphics: { start, end, stableHardware: stable },
+      ...(requireMetal ? { metal: { start, end } } : {}),
       engine,
       version: browser.version(),
       viewport,
@@ -321,9 +437,12 @@ export async function audit(tracks, options = {}) {
       rows,
       repeatedMotion: tracks.flatMap((_, i) => {
         const records = rows.filter((r) => r.index === i);
-        return records.length === 2 &&
+        if (plans[i].webgpu && (!stable || !start.hardwareAdapter || !end.hardwareAdapter)) return [];
+        if (transitions.some((t) => t.attribution === 'ambiguous' && (t.from === i || t.to === i))) return [];
+        return records.length === 1 + cycles &&
+          records[0].phase === 'cold' &&
           records.every((r) => r.result === 'motion-observed') &&
-          records[1].advanced
+          records.slice(1).every((r) => r.advanced && r.detached)
           ? [i]
           : [];
       }),

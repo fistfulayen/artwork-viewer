@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { OnChainArtworkViewer } from '../src/viewer';
 import { readPlaylist } from '../src/playlist';
 import { resolveArtworkUrl } from '../src/source';
-import { samples } from './demo.mjs';
+import { Diagnostics, labels } from './Diagnostics';
+import { samples, studies } from './demo.mjs';
 
 function Lab() {
   const [tracks, setTracks] = useState(samples.items.slice(0, 2)),
@@ -13,9 +14,12 @@ function Lab() {
     [error, problem] = useState('');
   const [opening, open] = useState(false),
     stage = useRef(null);
+  const [diagnosing, diagnose] = useState(false),
+    [started, start] = useState(Date.now);
   const work = tracks[position];
   function move(index) {
     signal('loading');
+    start(Date.now());
     reset((n) => n + 1);
     show(index);
   }
@@ -39,7 +43,7 @@ function Lab() {
   const step = (n) => move((position + n + tracks.length) % tracks.length);
   useEffect(() => {
     const shortcut = (e) => {
-      if (e.target.closest('input,select,button,textarea') || opening) return;
+      if (e.target.closest('input,select,button,textarea') || opening || diagnosing) return;
       if (e.key === 'ArrowRight') step(1);
       if (e.key === 'ArrowLeft') step(-1);
     };
@@ -52,7 +56,10 @@ function Lab() {
         <span className="brand">
           <b aria-hidden>◩</b> Artwork Viewer
         </span>
-        <span className="version">PLAYBACK LAB &nbsp; / &nbsp; 01</span>
+        <span className="version">PLAYBACK LAB &nbsp; / &nbsp; 02</span>
+        <button className="diagnose" onClick={() => diagnose(true)}>
+          Diagnostics
+        </button>
         <button
           className="accent"
           onClick={() => {
@@ -101,8 +108,14 @@ function Lab() {
               }}
             />
           </label>
+          <button type="button" onClick={() => load({ items: studies })}>
+            Try six examples
+          </button>
           {error && <span role="alert">{error}</span>}
         </form>
+      )}
+      {diagnosing && (
+        <Diagnostics started={started} medium={work.type} status={status} onClose={() => diagnose(false)} />
       )}
       <section className="stage" ref={stage} data-index={position} data-epoch={epoch} data-status={status}>
         <OnChainArtworkViewer
@@ -133,7 +146,7 @@ function Lab() {
           </button>
         </nav>
         <div className="info">
-          <output aria-live="polite">{status.replaceAll('-', ' ')}</output>
+          <output aria-live="polite">{labels[status] || status}</output>
           {!opening && error && <span role="alert">{error}</span>}
           <button
             aria-label="Fullscreen"

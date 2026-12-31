@@ -5,3 +5,7 @@ coverage/
 .env*
 playwright-report/
 site/
+
+local-check.json
+private-check.json
+studies.json

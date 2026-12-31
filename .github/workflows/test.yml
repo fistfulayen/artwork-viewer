@@ -25,6 +25,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium webkit
       - run: npm test
-      - run: node lab/audit.mjs --mobile --webkit
+      - run: node lab/audit.mjs --mobile --webkit --cycles 2
+      - run: npm run test:consumer
       - run: npm run build:lab
       - run: npm pack --dry-run

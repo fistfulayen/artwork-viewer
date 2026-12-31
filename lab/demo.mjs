@@ -51,3 +51,33 @@ export const samples = {
     { title: 'Startup failure', type: 'generative', source: html('<script>throw Error("fixture")</script>') },
   ],
 };
+
+export const studies = [
+  ...samples.items,
+  {
+    title: 'Touch to turn',
+    type: 'generative',
+    source: html(`<canvas></canvas><script>
+    const c=document.querySelector('canvas'),g=c.getContext('2d');
+    c.width=innerWidth;c.height=innerHeight;let turn=0;
+    function draw(){g.fillStyle='#192033';g.fillRect(0,0,c.width,c.height);g.save();
+      g.translate(c.width/2,c.height/2);g.rotate(turn);
+      for(let i=0;i<36;i++){g.rotate(.17453);g.fillStyle=i%2?'#ff785f':'#fcce93';
+        g.fillRect(18,2,Math.min(c.width,c.height)*.34,4)}
+      g.restore()}
+    draw();onpointerdown=()=>{turn+=.08;draw()};
+  </script>`),
+  },
+  {
+    title: 'Minute hand',
+    type: 'generative',
+    source: html(`<canvas></canvas><script>
+    const c=document.querySelector('canvas'),g=c.getContext('2d');
+    c.width=innerWidth;c.height=innerHeight;
+    function draw(){g.fillStyle='#1b1f26';g.fillRect(0,0,c.width,c.height);g.save();
+      g.translate(c.width/2,c.height/2);g.rotate(new Date().getMinutes()*Math.PI/30);
+      g.fillStyle='#ff7043';g.fillRect(-6,-Math.min(c.width,c.height)*.36,12,Math.min(c.width,c.height)*.39);g.restore()}
+    draw();setInterval(draw,1000)
+  </script>`),
+  },
+];

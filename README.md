@@ -6,6 +6,12 @@ Run the original digital artwork in a browser. Use the same React player for a s
 
 [![Playback Lab showing the included moving canvas example](docs/playback-lab.png)](https://fistfulayen.github.io/artwork-viewer/)
 
+## New in 0.2
+
+[What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Change log](CHANGELOG.md)
+
+Try a work in the browser, then measure its behavior with the local harness. **Frame only** means the document loaded. Open Diagnostics to inspect the browser and download a report without the artwork address. Use **Open artwork + → Try six examples** to explore the moving canvas, still, white field, intentional startup failure, touch piece and clock.
+
 ## Play something
 
 Open the demo and use Next to switch from Phase drift to Eccentric circles. The downloadable Playback-Lab.html also works locally. The two examples need no connection. Remote artworks still need their own hosts. For private material use a local, isolated copy.
@@ -44,11 +50,11 @@ Replace the reserved example URL with a verified direct render. A single item al
 ## Test a playlist
 
 ```sh
-node lab/audit.mjs --mobile
+node lab/audit.mjs --mobile --cycles 2 --report local-check.json
 node lab/audit.mjs /private/items.json --mobile --origin https://artist.example --settle 6000 --interval 4000 --deadline 60000 --require-motion
 ```
 
-The first command uses offline fixtures. Repeat `--origin` for each reviewed HTTPS dependency. For WebKit, install it with Playwright and add `--webkit`. Set `CHROME_BIN` for a specific Chromium executable. Timing arguments are milliseconds. Use `--mobile --dpr 1` to investigate pixel pressure at the same touch viewport. The default mobile ratio is 2.625. Compare both reports before drawing conclusions about physical hardware. The deadline covers each inspection. A timeout reports the interrupted phase. Web documents can show their own loading progress in the interactive lab for up to three minutes. The lab gives direct images and videos up to 25 seconds. Run once in isolation and again in a single queue automatically. Redirect stdout to a private JSON report. No screenshots, titles, raw URLs or console messages are written to the report. Source fingerprints can still identify known works.
+The first command uses offline fixtures and requires a new output path. Use `--profile examples/profile.json` for per-work settings. Compare `--headed`, `--require-hardware` and Apple Silicon `--require-metal` in the [testing guide](docs/testing.md). Repeat `--origin` for each reviewed HTTPS dependency. For WebKit, install it with Playwright and add `--webkit`. Set `CHROME_BIN` for a specific Chromium executable. Timing arguments are milliseconds. Use `--mobile --dpr 1` to investigate pixel pressure at the same touch viewport. The default mobile ratio is 2.625. Compare both reports before drawing conclusions about physical hardware. The deadline covers each inspection. A timeout reports the interrupted phase. Web documents can show their own loading progress in the interactive lab for up to three minutes. The lab gives direct images and videos up to 25 seconds. Run once in isolation and again in a single queue automatically. Redirect stdout to a private JSON report. No screenshots, titles, raw URLs or console messages are written to the report. Source fingerprints can still identify known works.
 
 | Result | What to do |
 | --- | --- |
@@ -84,10 +90,14 @@ export function Work({ direct }: { direct: string }) {
 }
 ```
 
+See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19. Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root. Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
+
 The tarball contains the player, CSS and typed helpers. Use the source checkout for the lab and skill. The `/source`, `/playlist`, `/ipfs`, `/policy` and `/content-kind` exports are separately importable. Use `media.exactSource` for an already playable URL to disable resolution and retries via other gateways. `transport` accepts host-controlled gateways, an image route and a frame readiness protocol. Avoid passing metadata into these settings. A local gallery can keep authentication, indexing and relays entirely separate.
 
 ## Agent use
 
-Copy the whole `skills/inspect-digital-art` folder into your agent's skill directory, for example `~/.codex/skills/`. Ask it to audit an edition with this checkout and report playback evidence and unresolved dependencies. The skill is usable independently.
+Copy the whole `skills/inspect-digital-art` folder into your agent's skill directory, for example `~/.codex/skills/`. Ask it to audit an edition with this checkout and report playback evidence and unresolved dependencies. The skill is usable independently. Try this task in your agent.
+
+> Use $inspect-digital-art to compare two rotations of the offline playlist with the cold loads. Summarize evidence by item, identify untested interactions and explain what would require a physical GPU. Keep reports private.
 
 ISC licensed. The license covers this software and its synthetic examples. Original works remain subject to their own rights.

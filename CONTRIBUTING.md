@@ -8,3 +8,7 @@ Describe the intended work, the first observable failure, browser version, OS, p
 4. Send the smallest change with test evidence and documentation. Explain any new network origin, permission or dependency. Use a private channel with maintainers for sensitive security reports.
 
 Contributions must be yours to share under the ISC license.
+
+## Releasing a candidate
+
+Run `npm run test:consumer` in the checkout to install the packed archive in a temporary project. Use the current package version for the tag, source ZIP, skill ZIP, React tarball and offline HTML. Build from the same commit, verify checksums, and verify the hosted demo against that build. Keep physical-device results separate from CI. Record unsupported hardware and any missing release checks. Keep release candidates marked as prereleases until verified.

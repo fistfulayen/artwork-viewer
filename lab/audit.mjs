@@ -1,52 +1,72 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { readPlaylist } from '../dist/playlist.js';
 import { audit } from './runner.mjs';
 import { samples } from './demo.mjs';
+
+const flags = [
+  'mobile',
+  'webkit',
+  'headed',
+  'require-motion',
+  'require-metal',
+  'require-hardware',
+  'allow-gestures',
+  'allow-audio',
+];
+const strings = ['profile', 'report', 'cycles', 'dpr', 'settle', 'interval', 'deadline'];
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      mobile: { type: 'boolean' },
-      dpr: { type: 'string' },
-      webkit: { type: 'boolean' },
+      ...Object.fromEntries(flags.map((k) => [k, { type: 'boolean' }])),
+      ...Object.fromEntries(strings.map((k) => [k, { type: 'string' }])),
       origin: { type: 'string', multiple: true },
-      settle: { type: 'string' },
-      interval: { type: 'string' },
-      deadline: { type: 'string' },
-      'require-motion': { type: 'boolean' },
     },
   });
   if (positionals.length > 1) throw Error();
-  const input = positionals.length
-    ? JSON.parse(await readFile(positionals[0], 'utf8'))
-    : { items: samples.items.slice(0, 2) };
+  const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
+  const input = positionals.length ? await read(positionals[0]) : { items: samples.items.slice(0, 2) };
   const origins = values.origin || [];
   if (origins.some((o) => new URL(o).origin !== o || !o.startsWith('https://'))) throw Error();
-  const timing = {};
-  for (const name of ['settle', 'interval', 'deadline'])
-    if (values[name]) {
-      const ms = Number(values[name]);
-      if (!Number.isInteger(ms) || ms < 100 || ms > 600000) throw Error();
-      timing[name] = ms;
-    }
+  const timing = Object.fromEntries(
+    ['settle', 'interval', 'deadline', 'dpr', 'cycles']
+      .filter((k) => k in values)
+      .map((k) => [k, Number(values[k])]),
+  );
   const list = readPlaylist(input);
   const report = await audit(list, {
     origins,
     mobile: !!values.mobile,
-    dpr: values.dpr === undefined ? undefined : Number(values.dpr),
+    headed: !!values.headed,
     engine: values.webkit ? 'webkit' : 'chromium',
+    requireMetal: !!values['require-metal'],
+    requireHardware: !!values['require-hardware'],
+    allowGestures: !!values['allow-gestures'],
+    allowAudio: !!values['allow-audio'],
+    profile: 'profile' in values ? await read(values.profile) : undefined,
     ...timing,
   });
-  console.log(JSON.stringify(report, null, 2));
+  const json = JSON.stringify(report, null, 2) + '\n';
+  if ('report' in values) await writeFile(values.report, json, { flag: 'wx', mode: 0o600 });
+  else process.stdout.write(json);
   if (
     report.rows.some((r) => ['failed', 'inconclusive', 'not-run'].includes(r.result)) ||
+    report.transitions.some((t) => t.attribution === 'ambiguous') ||
     (values['require-motion'] && report.repeatedMotion.length !== list.length)
   )
     process.exitCode = 1;
 } catch (e) {
-  console.error(
-    'Audit could not run. Check the build, Playwright browser, playlist format, HTTPS origins and timing options.',
-  );
+  if (e.code === 'EEXIST') console.error('Report already exists. Choose a new path.');
+  else if (
+    /^(Metal verification requires|Hardware verification requires|Could not verify accelerated|GPU changed|Invalid audit settings)/.test(
+      e.message,
+    )
+  )
+    console.error(e.message);
+  else
+    console.error(
+      'Audit could not run. Check the build, Playwright browser, input files, HTTPS origins and timing options.',
+    );
   process.exitCode = 2;
 }

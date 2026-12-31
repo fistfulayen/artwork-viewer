@@ -1,0 +1,4 @@
+{
+  "default": { "mode": "standard" },
+  "items": { "0": { "interval": 2500, "samples": 4 }, "1": { "settle": 1300 } }
+}

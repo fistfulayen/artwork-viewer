@@ -1,6 +1,6 @@
 {
   "name": "@hedvigian/artwork-viewer",
-  "version": "0.1.0",
+  "version": "0.2.0-rc.1",
   "description": "Original-source digital art viewer for React, with a browser playback lab.",
   "license": "ISC",
   "type": "module",
@@ -46,7 +46,8 @@
     "test": "npm run build && node --test test/*.test.mjs",
     "audit": "node lab/audit.mjs",
     "prepack": "npm run build",
-    "build:lab": "node lab/export.mjs"
+    "build:lab": "node lab/export.mjs",
+    "test:consumer": "node scripts/consumer.mjs"
   },
   "peerDependencies": {
     "react": "^19.0.0",

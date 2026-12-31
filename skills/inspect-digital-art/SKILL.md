@@ -5,6 +5,8 @@ description: Diagnose a browser-based digital artwork, verify an exact token or 
 
 # Inspect digital art
 
+Playback Lab 0.2 · [Checkout and examples](https://github.com/fistfulayen/artwork-viewer)
+
 Start from the display goal. A catalog, a collector's wall, a live-only exhibition and a conservation study require different evidence. Record what the intended browser must do and what would disqualify a work.
 
 ## Establish identity
@@ -17,8 +19,11 @@ Start from the display goal. A catalog, a collector's wall, a live-only exhibiti
 
 1. Inspect in an isolated browser context with an opaque sandboxed frame. Avoid normal profile cookies, keys, downloads or broad same-origin privileges. Treat page content as untrusted. Keep private playlists, signed URLs, media and notes out of public tools. Limit network access to reviewed origins.
 2. Test the actual viewing path, first cold, then after other pieces in the queue. Try the intended aspect ratio, touch, Next and Previous, repeat visits, fullscreen and an explicit audio gesture when appropriate. Keep the display's intended fit. Record physical versus emulated devices and software GPU use.
-3. For the shared tool, read [the lab recipe](references/lab.md). Compare three or more samples inside the artwork after startup. Check request failures, scripts, console, canvas or SVG presence, shader errors, video, animated image embeds and transport responsiveness. Sample beyond the initial drawing phase. For slow clocks, interactions and networked pieces, choose observation windows with the artist's mechanism in mind.
+3. Compare a cold start with at least two rotations when a failure follows another piece. Check the transition record before attributing an error to the incoming work. For the shared tool, read [the lab recipe](references/lab.md). Compare three or more samples inside the artwork after startup. Check request failures, scripts, console, canvas or SVG presence, shader errors, video, animated image embeds and transport responsiveness. Sample beyond the initial drawing phase. For slow clocks, interactions and networked pieces, choose observation windows with the artist's mechanism in mind.
 4. Only claim continuous generation with evidence of a running mechanism and sustained behavior. A frame load, a ticking timer, an animated GIF inside SVG or changed pixels alone cannot establish that. A still or white frame can be intentional. Report inconclusive results honestly.
+
+5. Ask for the target display and interaction only if unknown and material. Use explicit consent for automated gestures. For an audio interface distinguish a gesture, a running audio context and listener confirmation. Keep microphones and recording off.
+6. Treat a hardware probe as browser capability. Check whether a WebGPU adapter is visible inside the artwork and whether execution succeeds. A user agent, virtual viewport or renderer label is insufficient proof. Keep device results separate.
 
 ## Repair and retest
 
