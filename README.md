@@ -2,7 +2,7 @@
 
 Run the original digital artwork in a browser. Use the same React player for a single edition, a gallery wall and a repeatable playback test. [Why we built this](docs/design.md) · [Contributing](CONTRIBUTING.md) · [Agent skill](skills/inspect-digital-art/SKILL.md)
 
-**[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Download the lab, React package or skill](https://github.com/fistfulayen/artwork-viewer/releases/latest) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
+**[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Download the lab, React package or skill](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.2.0-rc.2) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
 
 [![Playback Lab showing the included moving canvas example](docs/playback-lab.png)](https://fistfulayen.github.io/artwork-viewer/)
 
@@ -15,7 +15,7 @@ Run the original digital artwork in a browser. Use the same React player for a s
 | Embed the player | [Use the React component](#use-from-react). React and React DOM are its only runtime dependencies. |
 | Contribute a case | [Reduce it to a synthetic example](CONTRIBUTING.md) and add a failing test. |
 
-**This checkout targets 0.2.0-rc.2.** Build from this checkout for the reviewed changes. The hosted demo and earlier release archives may lag behind it. The CLI requires Chromium’s OS sandbox. Physical graphics verification is pending.
+**This checkout targets 0.2.0-rc.2.** Use the versioned download above for a matching viewer, offline demo and skill. The hosted demo tracks the latest preview. The CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
 
 [What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Changes since RC1](CHANGELOG.md)
 
@@ -105,7 +105,7 @@ export function Work({ direct }: { direct: string }) {
 
 Keep transport settings under application control. Treat `onReady` as a load signal for the original. `onEvidence` distinguishes a frame load, a frame message, an image, a video and an optional poster. A poster can never trigger `onReady`. Motion and sound require separate checks.
 
-See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19. Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root. Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
+See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19. If you embed the TypeScript source directly in a `noEmit` host, enable `allowImportingTsExtensions`. The built package uses standard JavaScript import paths. Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root. Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
 
 The tarball contains the player, CSS and typed helpers. Use the source checkout for the lab and skill. The `/source`, `/playlist`, `/ipfs`, `/policy` and `/content-kind` exports are separately importable. Use `media.exactSource` for an already playable URL to disable resolution and retries via other gateways. `transport` accepts host-controlled gateways, an image route and a frame readiness protocol. Avoid passing metadata into these settings. A local gallery can keep authentication, indexing and relays entirely separate.
 

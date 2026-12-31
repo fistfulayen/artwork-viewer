@@ -8,17 +8,30 @@ const web = (body) => ({
   type: 'generative',
   source: 'data:text/html,' + encodeURIComponent(body),
 });
-test('a closing frame cannot fail its successor, even on a later rotation', async () => {
+// Only paint the strip outside the central square, on either aspect ratio.
+const edge = web(`<body style="margin:0"><canvas style="display:block"></canvas><script>
+  const canvas = document.querySelector('canvas');
+  const g = canvas.getContext('2d');
+  const w = canvas.width = innerWidth, h = canvas.height = innerHeight;
+  requestAnimationFrame(function paint(t) {
+    g.fillStyle = 'hsl(' + t / 23 + ',95%,55%)';
+    if (w > h) g.fillRect(0, 0, w * .06, h);
+    else g.fillRect(0, 0, w, h * .06);
+    requestAnimationFrame(paint);
+  });
+</script>`);
+
+test('mobile top-edge motion survives a closing frame error on each rotation', async () => {
   const leaving = web(
     '<script>window.onpagehide=()=>{throw Error("private-example")}</script><canvas></canvas>',
   );
-  const report = await audit([leaving, samples.items[0], samples.items[1], samples.items[3]], {
+  const report = await audit([leaving, edge, samples.items[1], samples.items[3]], {
     mobile: true,
     dpr: 1,
     phases: ['sequence'],
     cycles: 2,
-    settle: 600,
-    interval: 400,
+    settle: 900,
+    interval: 600,
     deadline: 17000,
   });
   const moving = report.rows.filter((r) => r.index === 1);
@@ -36,9 +49,13 @@ test('a closing frame cannot fail its successor, even on a later rotation', asyn
   assert(!/private-example|data:text|Phase drift/.test(JSON.stringify(report)));
 });
 
-test('a startup error on wraparound belongs to the first work', async () => {
-  const report = await audit([samples.items[3], samples.items[0]], { cycles: 2, settle: 600, interval: 400 });
-  assert.deepEqual(report.repeatedMotion, [1], JSON.stringify(report.transitions));
+test('desktop left-edge motion survives a startup error on wraparound', async () => {
+  const report = await audit([samples.items[3], edge], { cycles: 2, settle: 900, interval: 600 });
+  assert.deepEqual(
+    report.repeatedMotion,
+    [1],
+    JSON.stringify({ rows: report.rows, transitions: report.transitions }),
+  );
   assert(report.rows.filter((r) => r.index === 0).every((r) => r.issues.includes('runtime-error')));
   assert(!report.transitions.some((t) => t.attribution === 'ambiguous' && t.from === 1));
 });

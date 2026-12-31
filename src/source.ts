@@ -1,4 +1,4 @@
-import { parseIpfsRenderSource } from './ipfs.ts';
+import { parseGatewayPath, parseIpfsRenderSource } from './ipfs.ts';
 
 export type Medium = 'generative' | 'image' | 'video';
 export interface Gateways {
@@ -9,14 +9,14 @@ export interface Gateways {
 
 function safePath(value: string) {
   const path = value.split(/[?#]/, 1)[0];
-  return !/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)|\\/i.test(path);
+  return parseGatewayPath(path) !== null;
 }
 
+const ONCHFS_ROOT =
+  /^(?:onchfs:\/\/|https:\/\/(?:onchfs\.fxhash2\.xyz|onchain\.versecontent\.com)\/)[a-f0-9]{64}(?:[/?#]|$)/i;
+
 export function isOnchfsSource(value: string) {
-  if (!/^(?:onchfs:|https:\/\/onch)/i.test(value) || !safePath(value)) return false;
-  return /^(?:onchfs:\/\/|https:\/\/(?:onchfs\.fxhash2\.xyz|onchain\.versecontent\.com)\/)[a-f0-9]{64}(?:[/?#]|$)/i.test(
-    value,
-  );
+  return ONCHFS_ROOT.test(value) && safePath(value);
 }
 
 // Never reconstruct search parameters. Some generators read the raw query,
@@ -31,7 +31,8 @@ export function resolveArtworkUrl(value: string, gateways: Gateways = {}) {
   const ipfs = gateways.ipfsGateway || 'https://ipfs.io/ipfs/';
   const ar = gateways.arweaveGateway || 'https://arweave.net/';
   const onchain = gateways.onchfsGateway || 'https://onchain.versecontent.com/';
-  if (isOnchfsSource(value)) {
+  if (ONCHFS_ROOT.test(value)) {
+    if (!safePath(value)) return '';
     const suffix = value.replace(/^(?:onchfs:\/\/|https:\/\/onchfs\.fxhash2\.xyz\/)/i, '');
     return suffix === value ? value : gateway(onchain, suffix);
   }

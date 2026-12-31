@@ -60,3 +60,32 @@ test('public lab excludes automation globals and plays both originals', async ()
     await b.close();
   }
 });
+
+test('only an explicitly approved shell origin can host its own relay', async () => {
+  const b = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.CHROME_BIN });
+  try {
+    const page = await b.newPage();
+    const origin = 'https://gallery.invalid';
+    const html = await shell({ automation: true });
+    const item = { type: 'generative', source: origin + '/render/1' };
+    await page.route('**/*', (route) => {
+      const url = route.request().url();
+      if (url === origin + '/lab') return route.fulfill({ contentType: 'text/html', body: html });
+      if (url === item.source) return route.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' });
+      return route.abort();
+    });
+    await page.goto(origin + '/lab');
+    await page.waitForFunction(() => typeof window.loadPlaylist === 'function');
+    const load = (input, approved) =>
+      page.evaluate(({ input, approved }) => window.loadPlaylist(input, 3000, approved), { input, approved });
+    await assert.rejects(load(item), /Local addresses/);
+    await assert.rejects(load(item, 'https://different.invalid'), /Local addresses/);
+    await assert.rejects(load({ ...item, source: 'https://127.0.0.1/image' }, origin), /Local addresses/);
+    await load(item, origin);
+    const frame = page.locator('iframe[src="' + item.source + '"]');
+    await frame.contentFrame().locator('canvas').waitFor({ timeout: 4000 });
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts allow-pointer-lock');
+  } finally {
+    await b.close();
+  }
+});

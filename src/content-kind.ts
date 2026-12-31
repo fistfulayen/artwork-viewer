@@ -18,7 +18,6 @@ const MAGIC_SIGNATURES: Array<{ kind: MediaContentKind; bytes: number[]; offset?
   { kind: 'image', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] }, // PNG
   { kind: 'image', bytes: [0xff, 0xd8, 0xff] }, // JPEG
   { kind: 'image', bytes: [0x47, 0x49, 0x46, 0x38] }, // GIF8
-  { kind: 'image', bytes: [0x42, 0x4d] }, // BMP
   { kind: 'image', bytes: [0x00, 0x00, 0x01, 0x00] }, // ICO
   { kind: 'video', bytes: [0x1a, 0x45, 0xdf, 0xa3] }, // Matroska / WebM
   { kind: 'video', bytes: [0x66, 0x74, 0x79, 0x70], offset: 4 }, // ISO-BMFF (mp4/mov/m4v)
@@ -87,9 +86,9 @@ const MIME_KINDS: Array<{ test: RegExp; kind: MediaContentKind }> = [
   { test: /^text\//, kind: 'text' },
 ];
 
-const HTML_TEXT_PATTERN =
-  /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]|<canvas[\s>]|<meta[\s>]|<frameset[\s>]/i;
-const SVG_TEXT_PATTERN = /<svg[\s>]/i;
+// Match the document root, not markup inside a JavaScript or JSON string.
+const DOCUMENT_START = /^(?:\s|<!--[\s\S]*?-->|<\?xml\s[^>]*\?>|<!doctype\s+svg[^>]*>)*/i;
+const HTML_ROOT = /^<(?:!doctype\s+html|html|head|body|script|canvas|meta|frameset)(?=[\s/>])/i;
 
 /** MIME values gateways hand back when they simply do not know. */
 const UNINFORMATIVE_MIME = new Set([
@@ -125,6 +124,17 @@ function matchesSignature(prefix: Uint8Array, bytes: number[], offset = 0): bool
 export function kindFromBytes(prefix: Uint8Array): MediaContentKind | null {
   if (prefix.byteLength === 0) return null;
 
+  // BM also starts ordinary text. Check the file and DIB headers before
+  // trusting the signature, even when only a prefix is available.
+  if (prefix.length >= 18 && matchesSignature(prefix, [0x42, 0x4d])) {
+    const header = new DataView(prefix.buffer, prefix.byteOffset, prefix.byteLength);
+    const size = header.getUint32(2, true);
+    const pixels = header.getUint32(10, true);
+    const dib = header.getUint32(14, true);
+    if ([12, 16, 40, 52, 56, 64, 108, 124].includes(dib) && pixels >= 14 + dib && size > pixels)
+      return 'image';
+  }
+
   for (const signature of MAGIC_SIGNATURES) {
     if (matchesSignature(prefix, signature.bytes, signature.offset)) return signature.kind;
   }
@@ -140,12 +150,9 @@ export function kindFromBytes(prefix: Uint8Array): MediaContentKind | null {
   // number. Only the first few kilobytes are inspected, which is where a real
   // document declares itself and where a mislabelled binary would not.
   const text = new TextDecoder('utf-8', { fatal: false }).decode(prefix.subarray(0, 4_096));
-  const leading = text.replace(/^﻿/, '').trimStart();
-  if (SVG_TEXT_PATTERN.test(leading.slice(0, 1_024)) && !HTML_TEXT_PATTERN.test(leading.slice(0, 1_024))) {
-    return 'svg';
-  }
-  if (HTML_TEXT_PATTERN.test(leading.slice(0, 2_048))) return 'html';
-  if (leading.startsWith('<?xml') && SVG_TEXT_PATTERN.test(leading.slice(0, 2_048))) return 'svg';
+  const root = text.replace(DOCUMENT_START, '');
+  if (/^<svg(?=[\s/>])/i.test(root)) return 'svg';
+  if (HTML_ROOT.test(root)) return 'html';
 
   return null;
 }
@@ -193,6 +200,8 @@ export function contradictsCatalogMediaType(
   mediaType: string | null | undefined,
   kind: MediaContentKind,
 ): boolean {
+  // SVG may be a static image or a live document with scripts.
+  if (kind === 'svg' && mediaType === 'generative') return false;
   const expected = catalogMediaTypeForKind(kind);
   if (!expected || !mediaType) return false;
   return expected !== mediaType;

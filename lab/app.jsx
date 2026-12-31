@@ -24,8 +24,8 @@ function Lab() {
     setPosition(index);
   }
   const [stallMs, setStallMs] = useState(180000);
-  function load(data, budget = 180000) {
-    const list = readPlaylist(data);
+  function load(data, budget = 180000, relayOrigin) {
+    const list = readPlaylist(data, __AUTOMATION__ ? { relayOrigin } : {});
     setStallMs(budget);
     setTracks(list);
     move(0);

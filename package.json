@@ -43,7 +43,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node lab/serve.mjs",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && node --test --test-concurrency=2 test/*.test.mjs",
     "audit": "node lab/audit.mjs",
     "prepack": "npm run build",
     "build:lab": "node lab/export.mjs",

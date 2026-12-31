@@ -9,7 +9,7 @@ export async function sampleArtwork(page, box, frame, row, { samples, interval, 
   for (let j = 0; j < samples; j++) {
     if (signal.aborted) return;
     const raw = await sharp(await page.screenshot({ clip: box, scale: 'css' }))
-      .resize(144, 144)
+      .resize(144, 144, { fit: 'fill' }) // Measure the edges too. Sharp defaults to a center crop.
       .removeAlpha()
       .raw()
       .toBuffer();

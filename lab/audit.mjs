@@ -1,6 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { readPlaylist, PlaylistError } from '../dist/playlist.js';
 import { audit } from './runner.mjs';
 import { samples } from './demo.mjs';
 import { SetupError } from './errors.mjs';
@@ -13,7 +12,8 @@ With no playlist, run the two offline examples. JSON goes to stdout by default.
   --report FILE       Write a new private report instead
   --summary           Show results by index on stderr, without titles or URLs
   --mobile            Emulate a touch display · --dpr 1..4 adjusts pixel density
-  --webkit            Use WebKit instead of Chromium · --headed shows the window
+  --webkit            Reviewed works only. No Chromium sandbox guarantee.
+  --headed            Show the browser window
   --origin HTTPS      Allow a reviewed HTTPS origin (repeatable, offline by default)
   --profile FILE      Load trusted per-item settings
   --cycles 1..10      Sequence rotations after cold loads
@@ -94,7 +94,16 @@ async function main() {
       .filter((k) => k in values)
       .map((k) => [k, Number(values[k])]),
   );
-  const list = readPlaylist(input);
+  const { readPlaylist, PlaylistError } = await import('../dist/playlist.js').catch(() => {
+    throw new SetupError('Cannot load the playlist reader. Run npm run build first.');
+  });
+  let list;
+  try {
+    list = readPlaylist(input);
+  } catch (error) {
+    if (error instanceof PlaylistError) throw new SetupError(error.message);
+    throw error;
+  }
   const profile = values.profile !== undefined ? await read(values.profile, 'profile') : undefined;
   if (values.report !== undefined) await checkDestination(values.report);
   const report = await audit(list, {
@@ -126,7 +135,7 @@ try {
   process.exitCode = await main();
 } catch (error) {
   console.error(
-    error instanceof SetupError || error instanceof PlaylistError
+    error instanceof SetupError
       ? error.message
       : 'Audit could not run. Check browser installation, OS sandbox support and the report destination.',
   );

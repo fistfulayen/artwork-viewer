@@ -144,6 +144,7 @@ async function session(run, tracks, queue) {
       graphics: run.graphics,
       mobile: run.mobile,
       budget: run.budget,
+      relayOrigin: run.allowed.has(new URL(run.origin).origin) ? new URL(run.origin).origin : undefined,
       publish: run.publish,
     });
   } finally {

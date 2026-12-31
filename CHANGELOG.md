@@ -7,7 +7,7 @@
 - Recover media loaded before React hydration. Mount live frames only when event listeners are available. Keep original load signals and deadlines independent of progressive posters. The viewer now needs only React and React DOM as peers.
 - Use the independent device probe for WebGPU evidence. Ignore ordinary console chatter and sample slow works at 61-second intervals.
 - Check the report destination before browser launch. Invalid profiles and browser startup failures leave no empty report.
-
+- Sample the full artwork rectangle. Report `motion-across-interval` and `interaction-untested` without inferring continuous motion or a required gesture.
 - Include the six-work profile, typed observation fields, CLI help and private audit summaries.
 - Preserve measurements when the closing GPU probe fails and explain which check failed.
 

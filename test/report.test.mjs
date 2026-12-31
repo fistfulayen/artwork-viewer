@@ -14,6 +14,7 @@ test('a late writer cannot overwrite a report or destroy a finished audit', asyn
   const path = join(dir, 'private.json');
   let backup;
   try {
+    await assert.rejects(checkDestination(join(dir, 'missing', 'report.json')), /directory/);
     await checkDestination(path);
     await writeFile(path, 'first');
     await assert.rejects(saveReport(path, 'second'), (error) => {

@@ -56,8 +56,8 @@ export function evidence(row) {
   if (row.recorded) return 'recorded-media-hint';
   if (row.type === 'image') return 'image-loaded';
   if (row.result === 'motion-observed')
-    return row.observedMs >= 30000 ? 'sustained-motion-observed' : 'motion-observed';
-  if (['interactive', 'audio'].includes(row.profile) && !row.gesture) return 'interaction-required';
+    return row.observedMs >= 30000 ? 'motion-across-interval' : 'motion-observed';
+  if (['interactive', 'audio'].includes(row.profile) && !row.gesture) return 'interaction-untested';
   if (row.surface && row.nonuniform) return 'rendered-surface';
   return 'inconclusive';
 }

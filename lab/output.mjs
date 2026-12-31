@@ -1,5 +1,5 @@
-import { lstat, mkdtemp, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, constants, lstat, mkdtemp, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { SetupError } from './errors.mjs';
 
@@ -9,7 +9,12 @@ export async function checkDestination(path) {
   try {
     await lstat(path);
   } catch (error) {
-    if (error.code === 'ENOENT') return;
+    if (error.code === 'ENOENT') {
+      await access(dirname(path), constants.W_OK | constants.X_OK).catch(() => {
+        throw new SetupError('Report directory is missing or inaccessible.');
+      });
+      return;
+    }
     throw new SetupError('Cannot access the report destination.');
   }
   throw new SetupError('Report already exists. Choose a new path.');

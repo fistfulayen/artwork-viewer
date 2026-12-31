@@ -1,3 +1,24 @@
+/** @type {[RegExp, string][]} */
+const errorCategories = [
+  [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
+  [/requestAdapter|GPUAdapter/i, 'adapter'],
+  [/requestDevice|GPUDevice/i, 'device'],
+  [/shader|pipeline/i, 'shader'],
+  [/storage|opaque origin|sandbox/i, 'sandbox'],
+  [/context.*lost/i, 'context-lost'],
+  [/memory|allocation/i, 'memory'],
+  [/fetch|network/i, 'network'],
+  [/audio|worklet/i, 'audio'],
+];
+
+/** @type {[RegExp, string][]} */
+const consoleIssues = [
+  [/context lost|CONTEXT_LOST_WEBGL/i, 'context-lost'],
+  [/shader.*(fail|error)|no valid shader program|failed to compile/i, 'shader-error'],
+  [/refused to (frame|display)|frame-ancestors|x-frame-options/i, 'framing-denied'],
+  [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
+];
+
 export function note(issue, row) {
   if (row && !row.issues.includes(issue)) row.issues.push(issue);
 }
@@ -46,7 +67,9 @@ export function observe(page, transitions) {
       if (entered && !retiring && (!candidates || candidates.has(incoming))) row = incoming;
       if (retiring && !entered && (!candidates || candidates.has(leaving))) row = leaving;
     }
-    if ((leaving && (!row || row !== incoming)) || (row && row !== active) || !active) {
+    const unresolvedTransition = leaving && (!row || row !== incoming);
+    const lateEvent = row && row !== active;
+    if (!active || unresolvedTransition || lateEvent) {
       if (transitions.length < 1000)
         transitions.push({
           issue: code,
@@ -64,18 +87,7 @@ export function observe(page, transitions) {
   page.context().on('weberror', (e) => {
     if (e.page() !== page) return;
     const msg = e.error().message || '';
-    const category =
-      [
-        [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
-        [/requestAdapter|GPUAdapter/i, 'adapter'],
-        [/requestDevice|GPUDevice/i, 'device'],
-        [/shader|pipeline/i, 'shader'],
-        [/storage|opaque origin|sandbox/i, 'sandbox'],
-        [/context.*lost/i, 'context-lost'],
-        [/memory|allocation/i, 'memory'],
-        [/fetch|network/i, 'network'],
-        [/audio|worklet/i, 'audio'],
-      ].find(([re]) => re instanceof RegExp && re.test(msg))?.[1] || 'other';
+    const category = errorCategories.find(([re]) => re.test(msg))?.[1] || 'other';
     const name = [
       'TypeError',
       'RangeError',
@@ -96,13 +108,7 @@ export function observe(page, transitions) {
       return;
     }
     if (!['warning', 'error'].includes(message.type())) return;
-    for (const [re, code] of [
-      [/context lost|CONTEXT_LOST_WEBGL/i, 'context-lost'],
-      [/shader.*(fail|error)|no valid shader program|failed to compile/i, 'shader-error'],
-      [/refused to (frame|display)|frame-ancestors|x-frame-options/i, 'framing-denied'],
-      [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
-    ])
-      if (re instanceof RegExp && re.test(text)) issue(code, message.location());
+    for (const [re, code] of consoleIssues) if (re.test(text)) issue(code, message.location());
   });
   page.on('crash', () => note('crash', active));
   return {

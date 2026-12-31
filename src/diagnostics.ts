@@ -34,8 +34,8 @@ export interface PlaybackObservation {
     | 'recorded-media-hint'
     | 'image-loaded'
     | 'motion-observed'
-    | 'sustained-motion-observed'
-    | 'interaction-required'
+    | 'motion-across-interval'
+    | 'interaction-untested'
     | 'rendered-surface';
   /** Unvisited slots only have identity, phase, result, evidence and issues. */
   type?: 'generative' | 'image' | 'video';

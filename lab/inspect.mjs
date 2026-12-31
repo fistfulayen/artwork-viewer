@@ -88,10 +88,14 @@ async function measure(visit, env, signal) {
   const { page, stage, tracks, budget } = env;
   const { index, epoch, plan, row, started } = visit;
   if (visit.slot === 0) {
-    await page.evaluate(({ items, budget }) => window.loadPlaylist({ items }, budget), {
-      items: tracks,
-      budget,
-    });
+    await page.evaluate(
+      ({ items, budget, relayOrigin }) => window.loadPlaylist({ items }, budget, relayOrigin),
+      {
+        items: tracks,
+        relayOrigin: env.relayOrigin,
+        budget,
+      },
+    );
   }
   await page.waitForFunction(
     ({ index, epoch }) => {

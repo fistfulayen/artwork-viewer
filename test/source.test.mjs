@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveArtworkUrl, artBlocksUrl, sourceCandidates } from '../dist/source.js';
-import { resolveContentKind } from '../dist/content-kind.js';
+import { resolveContentKind, contradictsCatalogMediaType } from '../dist/content-kind.js';
 import { readPlaylist } from '../dist/playlist.js';
 import { OnChainArtworkViewer } from '../dist/viewer.js';
 import React from 'react';
@@ -96,6 +96,9 @@ test('native addresses cannot leave their content root', () => {
     'ipfs://' + cid + '/../file',
     'ar://' + 'a'.repeat(43) + '/%2e%2e/file',
     'ar://abc',
+    'ar://' + 'a'.repeat(43) + '/%252e%252e/file',
+    'onchfs://' + hash + '/%2fother',
+    'https://onchfs.fxhash2.xyz/' + hash + '/%252fother',
   ]) {
     assert.deepEqual(sourceCandidates(uri), []);
     assert.throws(() => readPlaylist({ source: uri, type: 'generative' }));
@@ -108,6 +111,9 @@ test('only trusted hosts can opt a playlist into local resources', () => {
     'https://localhost/private',
     'http://127.0.0.1:8000/image',
     'https://[::1]/image',
+    'https://[::7f00:1]/image',
+    'https://[64:ff9b::7f00:1]/image',
+    'https://100.64.0.1/image',
     'https://10.2.3.4/image',
     'https://172.31.0.4/image',
     'https://192.168.3.4/image',
@@ -122,4 +128,24 @@ test('only trusted hosts can opt a playlist into local resources', () => {
   for (const ipfsGateway of ['https://gateway.invalid', 'https://gateway.invalid/?path=/']) {
     assert.deepEqual(sourceCandidates('ipfs://' + cid, { ipfsGateway }), []);
   }
+});
+
+test('opening markup distinguishes live SVG, scripts and ambiguous headers', () => {
+  for (const [body, contentType, expected] of [
+    ['BM is the start of this sentence', 'text/plain', 'binary'],
+    ['const template = "<canvas></canvas>"', 'application/javascript', 'script'],
+    ['{"template":"<body>"}', 'application/json', 'json'],
+    ['<?xml version="1.0"?><!-- file --><svg><script/></svg>', 'text/plain', 'svg'],
+    ['<html><svg/></html>', 'text/html', 'html'],
+  ])
+    assert.equal(resolveContentKind({ prefix: Buffer.from(body), contentType }), expected);
+  const bmp = Buffer.alloc(18);
+  bmp.write('BM');
+  bmp.writeUInt32LE(58, 2);
+  bmp.writeUInt32LE(54, 10);
+  bmp.writeUInt32LE(40, 14);
+  assert.equal(resolveContentKind({ prefix: bmp }), 'image');
+  for (const medium of ['image', 'generative'])
+    assert.equal(contradictsCatalogMediaType(medium, 'svg'), false);
+  assert.equal(contradictsCatalogMediaType('video', 'svg'), true);
 });

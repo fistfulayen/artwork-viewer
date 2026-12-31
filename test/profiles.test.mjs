@@ -25,7 +25,7 @@ test('plans constrain duration, counts, targets and consent', () => {
   assert.equal(observationPlans(2, { profile: { items: { 1: { mode: 'slow' } } } })[1].interval, 61000);
   assert.equal(
     evidence({ result: 'motion-observed', issues: [], observedMs: 70000 }),
-    'sustained-motion-observed',
+    'motion-across-interval',
   );
   assert.equal(
     graphicsEvidence(
@@ -82,7 +82,7 @@ test('explicit gestures start a moving canvas and exercise silent audio activati
       },
     },
   });
-  assert.equal(r.rows[0].evidence, 'interaction-required');
+  assert.equal(r.rows[0].evidence, 'interaction-untested');
   assert.equal(r.rows[1].result, 'motion-observed');
   assert.equal(r.rows[2].gesture, 'click');
   assert.equal(r.rows[2].result, 'motion-observed');
