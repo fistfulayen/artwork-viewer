@@ -1,10 +1,12 @@
 # Make a gallery from a wallet
 
-[Play the sampler](https://fistfulayen.github.io/artwork-viewer/gallery/) to try the controls. Open **Make one from your wallet**, copy the prompt, add public addresses and send it to a coding agent with Node.js. The hosted sampler uses four original studies. It has no wallet field.
+[Play the sampler](https://fistfulayen.github.io/artwork-viewer/gallery/) to try the controls. Open **Make one from your wallet**, copy the prompt, add public addresses and send it to a coding agent with Node.js. The hosted sampler and the online `--demo` build use six four-work playlists drawn from the [public Hedvigian shows](https://www.hedvigian.com/). The opening set brings together Kim Asendorf, Andreas Gysin, Harm van den Dorpel and Kazuhiro Tanimoto. Pick a set to play its first work on the sleeve, press **Play 4** for a full-size queue, or choose **Download this playlist** below its last track. Try opening the JSON in [Playback Lab](https://fistfulayen.github.io/artwork-viewer/) under **Open artwork +**. The gallery keeps hearts across playlists and counts a shared edition once.
+
+Each [public pick](../gallery/picks.json) names a show, contract and token ID. The build rechecks public membership, identity and the SHA-256 of the original source. For the ten selected Art Blocks editions it also verifies and bundles the exact generator HTML, including the edition data. This avoids hitting the generator on each turn of the queue. Some programs still need remote libraries. The artwork and its dependencies remain the property of their respective creators. A gallery file is not an offline archive or a license to redistribute artwork.
 
 ## One file, no server
 
-Download [gallery.mjs](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.0/gallery.mjs) and compare its SHA-256 digest with [SHA256SUMS](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.0/SHA256SUMS). Use Node 22.12 or newer. From source, run `npm ci --ignore-scripts` and `npm run build:gallery` and substitute `site/gallery.mjs` below.
+Download [gallery.mjs](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.1/gallery.mjs) and compare its SHA-256 digest with [SHA256SUMS](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.1/SHA256SUMS). Use Node 22.12 or newer. From source, run `npm ci --ignore-scripts` and `npm run build:gallery` and substitute `site/gallery.mjs` below.
 
 ```sh
 node gallery.mjs --demo --out sampler.html
@@ -42,6 +44,6 @@ A failed page stops the import. Each account is limited to 200 pages of 50 recor
 
 ## Privacy and trust
 
-Anyone can send something to a public address. Spam flags are incomplete. Review sources before playing, especially before starting a queue. The list opens without fetching artwork. Playback may tell external hosts your IP address. Web works run in the viewer’s opaque sandbox. Use a disposable device or account with network isolation for unfamiliar works. See the [trust boundaries](design.md#trust-boundaries).
+Anyone can send something to a public address. Spam flags are incomplete. Review sources before playing, especially before starting a queue. Personal galleries open without fetching artwork. The curated public sampler starts the cover work immediately. Unsigned public IPFS images and video may retry the same CID and path on Filebase and Pinata. Playback may tell external hosts your IP address. Web works run in the viewer’s opaque sandbox. Use a disposable device or account with network isolation for unfamiliar works. See the [trust boundaries](design.md#trust-boundaries).
 
 Never give an agent a seed phrase, private key or provider key in chat. Gallery files contain no configured provider credentials or separate wallet list. Metadata, URLs and even titles can identify you. Keep files private, including downloads and any playlist containing signed URLs. Check the rights to each work before sharing a mix. The viewer’s software license does not grant rights to the art.

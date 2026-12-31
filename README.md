@@ -4,7 +4,7 @@
 
 I spent a good chunk of my career trying to get music to play on the Internet. Having apparently learned absolutely nothing from that experience, I started collecting software as art.
 
-**[Make a gallery](https://fistfulayen.github.io/artwork-viewer/gallery/)** · **[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Downloads](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.4.0) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
+**[Make a gallery](https://fistfulayen.github.io/artwork-viewer/gallery/)** · **[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Downloads](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.4.1) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
 
 [Hedvig and I](https://www.hedvigian.com/) live with a lot of this work. I think of some of Kim Asendorf’s pieces the way I think of a record I didn’t quite get the first time I heard it. Somewhere along the way I went from “I don’t get it” to “Can we put that one on again?”
 
@@ -22,17 +22,21 @@ So here it is. **Use it.** When you find the next weird thing we haven’t thoug
 
 — Ian Rogers
 
-[![Playback Lab showing the included moving canvas example](docs/playback-lab.png)](https://fistfulayen.github.io/artwork-viewer/)
-
 ## Make me a mixtape
 
 I have a lot of art I haven’t seen in a while. I’d like to put some of it on after dinner. I’d also like to finish dinner before I have to learn anything else about IPFS.
 
-[Try the four-work sampler](https://fistfulayen.github.io/artwork-viewer/gallery/). Heart two pieces, hit **My mix** and **Save gallery**. Open the file you just made.
+Start with [On Rotation](https://fistfulayen.github.io/artwork-viewer/gallery/). Four pieces from our collection. Kim Asendorf’s *Alternate 166v1*, Andreas Gysin’s *Meltdown #2*, Harm van den Dorpel’s *Stained Unravel, Spring* and Kazuhiro Tanimoto’s *Memories of Digital Data #211*. Let *Spring* run a bit. Then go forward one and come back. Yes, I want the Back button to work, too.
+
+Five more short sets from [Hedvigian](https://www.hedvigian.com/). Pick a side.
+
+[Kim Asendorf](https://fistfulayen.github.io/artwork-viewer/gallery/#kim-asendorf) · [Andreas Gysin](https://fistfulayen.github.io/artwork-viewer/gallery/#andreas-gysin) · [Art Blocks Curated](https://fistfulayen.github.io/artwork-viewer/gallery/#artblocks-curated) · [Harm van den Dorpel](https://fistfulayen.github.io/artwork-viewer/gallery/#harm-van-den-dorpel) · [Casey REAS](https://fistfulayen.github.io/artwork-viewer/gallery/#casey-reas)
+
+Heart two pieces, hit **My mix** and **Save gallery**. Open the file you just made. Or download a whole playlist as JSON and load it in [Playback Lab](https://fistfulayen.github.io/artwork-viewer/). The artists retain their rights to their work.
 
 To do that with your own collection, give your coding agent this prompt with your public addresses.
 
-> Use the [Make an Art Gallery skill](https://github.com/fistfulayen/artwork-viewer/blob/v0.4.0/skills/make-art-gallery/SKILL.md) to make me a private gallery called “After Hours”. Combine these public wallets, keep one copy of each edition and give me an HTML file I can open and shuffle. My addresses are …
+> Use the [Make an Art Gallery skill](https://github.com/fistfulayen/artwork-viewer/blob/v0.4.1/skills/make-art-gallery/SKILL.md) to make me a private gallery called “After Hours”. Combine these public wallets, keep one copy of each edition and give me an HTML file I can open and shuffle. My addresses are …
 
 No signing. Tezos works without a key. Ethereum and Base use an Alchemy key set locally or a playlist your agent already has. Keep credentials out of chat. The file starts with a list so you can pick works you trust. [How it works, privacy and the command line](docs/gallery.md).
 
@@ -46,13 +50,13 @@ No signing. Tezos works without a key. Ethereum and Base use an Alchemy key set 
 | Embed the player | [Use the React component](#use-from-react). React and React DOM are its only runtime dependencies. |
 | Contribute a case | [Reduce it to a synthetic example](CONTRIBUTING.md) and add a failing test. |
 
-**Version 0.4.0** adds the portable gallery builder. The playback audit CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
+**Version 0.4.1** puts 20 real editions in the gallery and fixes a sandbox storage error in *Spring*. The playback audit CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
 
 [What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Release notes](CHANGELOG.md)
 
 ## First audit
 
-From the repository root, with Node 22.12 or later and npm installed, run the following. The two artworks are bundled. The audit runs offline by default.
+From the repository root, with Node 22.12 or later and npm installed, run the following. The two synthetic regression fixtures are bundled. The audit runs offline by default.
 
 ```sh
 npm ci
@@ -63,7 +67,7 @@ node lab/audit.mjs --mobile --cycles 2 --summary --report local-check.json
 
 Expect six observations. Index 0 is **Phase drift**, a moving canvas. Index 1 is **Eccentric circles**, an original still. Both should load cold and survive two rotations. The last line should read `Repeated motion observed at indices: 0`. Keep the JSON private and choose a new report name on the next run.
 
-For a visual check, run `npm start` and open [the local lab](http://127.0.0.1:4173). Navigate with the arrows or use **Open artwork + → Try six examples**. One deliberately throws at startup. The browser may still report **Frame only** because the document loaded. The [six-work tutorial](docs/testing.md#try-it-offline) shows how the CLI catches the error.
+For a visual check, run `npm start` and open [the local lab](http://127.0.0.1:4173). Navigate with the arrows or use **Open artwork + → Run six test cases**. One deliberately throws at startup. The browser may still report **Frame only** because the document loaded. The [six-work tutorial](docs/testing.md#try-it-offline) shows how the CLI catches the error.
 
 Run `npm run build:lab` for a single HTML file at `site/index.html`. The interactive lab allows the artwork to make network requests, including when opened from disk. For unfamiliar material use a disposable browser with [independent network isolation](docs/design.md#trust-boundaries).
 
@@ -132,7 +136,7 @@ Exit 1 signals unresolved errors, inconclusive or skipped items. With `--require
 
 ## Use from React
 
-Run `npm pack` in the standalone checkout. In your React 19 project, run `npm install /path/to/hedvigian-artwork-viewer-0.4.0.tgz`. Import the stylesheet once and give the parent a definite size.
+Run `npm pack` in the standalone checkout. In your React 19 project, run `npm install /path/to/hedvigian-artwork-viewer-0.4.1.tgz`. Import the stylesheet once and give the parent a definite size.
 
 ```tsx
 import { OnChainArtworkViewer } from '@hedvigian/artwork-viewer';

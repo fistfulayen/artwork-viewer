@@ -20,7 +20,8 @@ test('standalone gallery and agent CLI work outside the checkout on desktop and 
       encoding: 'utf8',
       env: { ALCHEMY_API_KEY: 'synthetic-secret' },
     });
-  const args = ['--demo', '--out', 'set.html'];
+  await writeFile(join(dir, 'examples.json'), JSON.stringify(samples));
+  const args = ['--playlist', 'examples.json', '--out', 'set.html'];
   assert.equal(run(args).status, 0);
   assert.equal(run(args).status, 2);
   if (process.platform !== 'win32') assert.equal((await stat(join(dir, 'set.html'))).mode & 0o077, 0);

@@ -36,3 +36,9 @@ See the [testing guide](testing.md) for variable sample counts, profiles, graphi
 ## Further work
 
 More physical browser comparisons, nested-document diagnostics, decoded video checks and content manifests are welcome. Optional DP-1 validation and archival adapters should keep wallet indexing, publication, auth and exhibition decisions with the caller.
+
+## Storage inside an opaque frame
+
+Harm van den Dorpel’s *Stained Unravel, Spring* (token 1) writes a grid to `localStorage` on `pagehide`. Even looking up that property throws in a normal sandbox. This edition has no readback path. On secure origins the viewer verifies the full inline URI against a pinned digest before mounting once. It inserts a small in-memory Storage adapter ahead of the original scripts. The original source stays in the playlist and its scripts and token seed stay byte-identical. The adapter lives only in this frame, has a fixed quota and disappears when you leave. It grants no host access, persistence or additional sandbox permission. Titles and playlist flags cannot opt in other documents. The audit records separate original and transport hashes.
+
+Two public Art Blocks documents use the same isolated store. Jeff Davis’s *Construction Token #399* loads an older Processing runtime, and Florian Zumbrunn’s *Moments – Digital Edition #79* tracks recently seen hashes. The viewer fetches only those two exact HTTPS URLs with Subresource Integrity, no credentials or referrer, no redirects and a deadline. An unavailable or changed document falls back to its original URL, with no adapter. A query, fragment or different token never opts in. A new mount starts with empty storage. The store supports the methods these programs use and makes no promise of persistent history.

@@ -339,3 +339,12 @@ test('a gallery outage pauses the run without checkpointing missing editions', a
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('IPFS movies keep their full path on a range-capable gateway, never transfer URL credentials', async () => {
+  const source = 'https://ipfs.io/ipfs/' + cid + '/dir/movie.mp4';
+  const resolve = async (uri) =>
+    (await resolveEdition(item(5), async () => documentFor(5, uri, 'video'))).track.source;
+  assert.equal(await resolve(source), source.replace('ipfs.io', 'ipfs.filebase.io'));
+  for (const suffix of ['?key=private', '#private', '?X-Amz-Signature=private'])
+    assert.equal(await resolve(source + suffix), source + suffix);
+});

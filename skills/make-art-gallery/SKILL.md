@@ -9,9 +9,9 @@ Return a working local HTML file, its location and a short account of omissions.
 
 ## Get the tool
 
-Use Node 22.12 or newer. Prefer a trusted local copy of Artwork Viewer 0.4.0. In a source checkout, run `npm ci --ignore-scripts` and `npm run build:gallery`, then use `site/gallery.mjs`.
+Use Node 22.12 or newer. Prefer a trusted local copy of Artwork Viewer 0.4.1. In a source checkout, run `npm ci --ignore-scripts` and `npm run build:gallery`, then use `site/gallery.mjs`.
 
-Alternatively, use the standalone `gallery.mjs` and `SHA256SUMS` from the [official 0.4.0 release](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.4.0). Compare the file's SHA-256 digest with its entry before running. It needs no package install. Run `node gallery.mjs --help` to confirm.
+Alternatively, use the standalone `gallery.mjs` and `SHA256SUMS` from the [official 0.4.1 release](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.4.1). Compare the file's SHA-256 digest with its entry before running. It needs no package install. Run `node gallery.mjs --help` to confirm.
 
 ## Make the file
 

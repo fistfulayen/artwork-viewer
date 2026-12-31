@@ -176,3 +176,21 @@ test('ISO media brands distinguish still images and audio from movies', () => {
   }
   assert.equal(resolveContentKind({ prefix: Buffer.from('....ftyp'), contentType: 'image/avif' }), 'image');
 });
+
+test('seeded IPFS roots do not depend on a directory redirect keeping the query', () => {
+  const query = '?fxhash=ooExample+%2F&fxiteration=5&fxminter=tz1artist#edition';
+  const base = 'https://ipfs.io/ipfs/' + cid;
+  for (const root of [base, 'ipfs://' + cid]) {
+    assert.equal(resolveArtworkUrl(root + query), base + '/' + query);
+    assert.equal(resolveArtworkUrl(root + '/' + query), base + '/' + query);
+    assert.equal(resolveArtworkUrl(root + '/file.html' + query), base + '/file.html' + query);
+  }
+  for (const direct of [
+    base + '?fxhash=foo&sig=hidden',
+    base + '?fxhash=foo&token=secret',
+    base.replace('ipfs.io', 'unknown.test') + query,
+  ]) {
+    assert.equal(resolveArtworkUrl(direct), direct);
+  }
+  assert.deepEqual(sourceCandidates(base + query, {}, false, true), [base + query]);
+});

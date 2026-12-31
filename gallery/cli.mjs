@@ -6,13 +6,14 @@ import { collect } from './indexers.mjs';
 import { checkDestination } from '../lab/output.mjs';
 import { SetupError } from '../lab/errors.mjs';
 import { readPlaylist, PlaylistError } from '../dist/playlist.js';
-import { studies } from '../lab/demo.mjs';
+import { sampler } from './sampler.mjs';
+import picks from './picks.json' with { type: 'json' };
 
 const help = `Artwork Viewer · Make a gallery
   node gallery.mjs --wallet 0x… --wallet tz1… --out collection.html
   node gallery.mjs --wallet base:0x… --title "After Hours" --out base.html
   node gallery.mjs --playlist works.json --out mix.html
-  node gallery.mjs --demo --out demo.html
+  node gallery.mjs --demo --out demo.html   (online Hedvigian playlists)
 
 Repeat --wallet for each public address. Ethereum (0x…) and Base (base:0x…)
 use a local ALCHEMY_API_KEY. Tezos uses TzKT. No signing or wallet connection.
@@ -37,10 +38,15 @@ async function make() {
   if ([v.wallet, v.playlist, v.demo].filter(Boolean).length !== 1 || !v.out?.endsWith('.html'))
     throw new GalleryError('Choose wallets, a playlist or --demo and a new --out file ending in .html.');
   await checkDestination(v.out);
+  const payload = v.demo ? await sampler(picks) : await personalGallery(v);
+  const html = galleryDocument(__SHELL__, payload);
+  await writeFile(v.out, html, { mode: 0o600, flag: 'wx' });
+  console.error('Open the HTML file locally. Playing art can contact external hosts.');
+}
+
+async function personalGallery(v) {
   const result = collection({ deduplicate: !v.playlist });
-  if (v.demo) {
-    for (const i of [0, 1, 4, 5]) result.add(studies[i]);
-  } else if (v.playlist) {
+  if (v.playlist) {
     if ((await stat(v.playlist)).size > 64 * 1024 * 1024) throw new GalleryError('Playlist exceeds 64 MiB.');
     const data = JSON.parse(await readFile(v.playlist, 'utf8'));
     readPlaylist(data);
@@ -59,10 +65,7 @@ async function make() {
   console.error(items.length + ' works ready to review.');
   for (const [code, n] of Object.entries(issues)) console.error(code + ' · ' + n);
   if (!items.length) throw new GalleryError('No supported originals found. No gallery written.');
-  const title = v.title?.trim().slice(0, 100) || (v.demo ? 'On Rotation' : 'Side A');
-  const html = galleryDocument(__SHELL__, { title, items, issues, demo: !!v.demo });
-  await writeFile(v.out, html, { mode: 0o600, flag: 'wx' });
-  console.error('Open the HTML file locally. Keep it private. Loading art can contact external hosts.');
+  return { title: v.title?.trim().slice(0, 100) || 'Side A', items, issues };
 }
 
 try {
