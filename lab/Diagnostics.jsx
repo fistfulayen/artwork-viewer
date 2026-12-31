@@ -67,7 +67,7 @@ export function Diagnostics({ status, medium, started, onClose }) {
       <h2>Playback diagnostics</h2>
       <div className="reading">
         <strong>{labels[status] || status}</strong>
-        <time>{elapsed} s</time>
+        <time>{elapsed} s since selection</time>
       </div>
       <p>
         {status === 'failed'

@@ -1,6 +1,6 @@
 const presets = {
   standard: { settle: 2300, interval: 1800, deadline: 35000, samples: 3 },
-  slow: { settle: 6000, interval: 35000, deadline: 145000 },
+  slow: { settle: 6000, interval: 61000, deadline: 165000 },
   interactive: {},
   audio: {},
   gpu: { settle: 6000, interval: 4000, deadline: 80000 },

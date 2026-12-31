@@ -74,7 +74,7 @@ writeFileSync(
   join(cwd, 'index.html'),
   '<!doctype html><link rel="stylesheet" href="app.css"><div id="root"></div><script src="app.js"></script>',
 );
-const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.CHROME_BIN });
 try {
   const page = await browser.newPage({ offline: true });
   await page.goto(pathToFileURL(join(cwd, 'index.html')).href);

@@ -85,6 +85,11 @@ export function observe(page, ctx, transitions, note) {
   });
   page.on('console', (message) => {
     const text = message.text();
+    if (message.type() === 'debug' && text === 'CONTEXT_LOST_WEBGL') {
+      issue('context-lost', message.location());
+      return;
+    }
+    if (!['warning', 'error'].includes(message.type())) return;
     for (const [re, code] of [
       [/context lost|CONTEXT_LOST_WEBGL/i, 'context-lost'],
       [/shader.*(fail|error)|no valid shader program|failed to compile/i, 'shader-error'],

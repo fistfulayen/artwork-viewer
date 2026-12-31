@@ -22,7 +22,7 @@ test('plans constrain duration, counts, targets and consent', () => {
     },
   ])
     assert.throws(() => observationPlans(1, options));
-  assert.equal(observationPlans(2, { profile: { items: { 1: { mode: 'slow' } } } })[1].interval, 35000);
+  assert.equal(observationPlans(2, { profile: { items: { 1: { mode: 'slow' } } } })[1].interval, 61000);
   assert.equal(
     evidence({ result: 'motion-observed', issues: [], observedMs: 70000 }),
     'sustained-motion-observed',
@@ -45,7 +45,9 @@ test('failed transitions, context loss and WebGPU setup have separate evidence',
     [
       doc("document.querySelector('canvas').dispatchEvent(new Event('webglcontextlost'))"),
       doc("throw new TypeError('GPUDevice requestDevice private-string')"),
-      doc("document.querySelector('canvas').getContext('2d').fillRect(0,0,50,30)"),
+      doc(
+        "console.log('shader compiled without error');document.querySelector('canvas').getContext('2d').fillRect(0,0,50,30)",
+      ),
       samples.items[2],
     ],
     { phases: ['cold'], settle: 450, interval: 250 },

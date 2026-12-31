@@ -1,13 +1,27 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright';
 import { createHash } from 'node:crypto';
-import { inspectGraphics } from './metal.mjs';
+import { inspectGraphics, webgpuIssue } from './metal.mjs';
 import { observationPlans } from './profiles.mjs';
 import { observe, evidence } from './observations.mjs';
-import sharp from 'sharp';
+import { sampleArtwork } from './sampling.mjs';
 import { shell } from './shell.mjs';
 
 const digest = (value) => createHash('sha256').update(value).digest('hex');
-import { setTimeout as sleep } from 'node:timers/promises';
+
+// The CLI executes third-party code. If a browser cannot start sandboxed,
+// report setup failure instead of retrying with weakened launch options.
+export function launchOptions(engine, { hardware = false, headed = false } = {}) {
+  if (engine === 'webkit') return { headless: !headed };
+  if (engine !== 'chromium') throw Error('Unsupported browser');
+  return {
+    executablePath: process.env.CHROME_BIN,
+    headless: !(hardware || headed),
+    chromiumSandbox: true,
+    args: hardware ? ['--disable-software-rasterizer'] : ['--disable-dev-shm-usage'],
+  };
+}
+
 // A direct image or video belongs to the lab's main frame. Only navigations
 // away from the trusted shell need to be confined to child frames.
 export function allowedRequest(request, mainFrame, allowed) {
@@ -90,24 +104,16 @@ export async function audit(tracks, options = {}) {
     throw Error('Metal verification requires desktop Chromium on macOS.');
   if (hardware && (engine !== 'chromium' || mobile))
     throw Error('Hardware verification requires desktop Chromium.');
+  if (!tracks.length) throw Error('Empty playlist');
   const plans = observationPlans(tracks.length, options);
   const started = Date.now(),
     transitions = [];
-  let start;
-  const html = await shell();
+  let graphicsBefore;
+  const html = await shell({ automation: true });
   const viewport = mobile ? { width: 384, height: 800 } : { width: 1160, height: 820 };
   const allowed = new Set(origins);
-  const browser = await { chromium, webkit }[engine].launch(
-    engine === 'chromium'
-      ? {
-          executablePath: process.env.CHROME_BIN,
-          headless: !(hardware || headed),
-          ...(hardware ? { chromiumSandbox: true } : {}),
-          args: hardware
-            ? ['--disable-software-rasterizer']
-            : ['--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
-        }
-      : { headless: !headed },
+  const browser = await (engine === 'chromium' ? chromium : webkit).launch(
+    launchOptions(engine, { hardware, headed }),
   );
   const rows = [];
   async function session(batch, phase, offset) {
@@ -121,7 +127,9 @@ export async function audit(tracks, options = {}) {
       ...(mobile && engine === 'chromium'
         ? {
             userAgent:
-              'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+              'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' +
+              browser.version() +
+              ' Mobile Safari/537.36',
           }
         : {}),
     });
@@ -222,7 +230,7 @@ export async function audit(tracks, options = {}) {
           plan = plans[offset + i],
           { settle, interval, deadline, samples } = plan;
         const track = batch[i],
-          start = Date.now();
+          itemStarted = Date.now();
         const epoch = initialEpoch + slot + 1;
         const row = queue[slot];
         attribution.begin(row);
@@ -258,7 +266,7 @@ export async function audit(tracks, options = {}) {
             { i, epoch },
           );
           step = 'inspect';
-          row.loadMs = Date.now() - start;
+          row.loadMs = Date.now() - itemStarted;
           row.signal = await stage.getAttribute('data-status');
           if (row.signal === 'failed') {
             note('viewer-error');
@@ -320,8 +328,8 @@ export async function audit(tracks, options = {}) {
             row.surface = info.surface;
             row.webgpuExposed = info.webgpuExposed;
             if (plan.webgpu) {
-              if (!info.webgpuExposed || start.webgpuAvailable === false) note('webgpu-unavailable', row);
-              else if (!start.hardwareAdapter) note('webgpu-unconfirmed', row);
+              const issue = webgpuIssue(info.webgpuExposed, graphicsBefore);
+              if (issue) note(issue, row);
             }
             row.recorded ||= info.recorded;
           }
@@ -332,22 +340,7 @@ export async function audit(tracks, options = {}) {
             return;
           }
           step = 'sample';
-          let last;
-          const sampling = Date.now();
-          for (let j = 0; j < samples; j++) {
-            if (expired) return;
-            const raw = await sharp(await page.screenshot({ clip: box, scale: 'css' }))
-              .resize(144, 144)
-              .removeAlpha()
-              .raw()
-              .toBuffer();
-            if (last) row.changes.push(raw.reduce((n, x, k) => n + Number(Math.abs(x - last[k]) > 5), 0));
-            row.nonuniform ||= raw.some((v, k) => Math.abs(v - raw[k % 3]) > 5);
-            last = raw;
-            row.observedMs = Date.now() - sampling;
-            if (frame) row.recorded ||= await frame.evaluate(() => !!document.querySelector('video'));
-            if (j + 1 < samples) await delay(interval);
-          }
+          await sampleArtwork(page, box, frame, row, { samples, interval, signal: controller.signal });
         }
         try {
           await Promise.race([inspect(), watchdog]);
@@ -359,7 +352,7 @@ export async function audit(tracks, options = {}) {
           controller.abort();
         }
         current = null;
-        if (phase === 'sequence') {
+        if (phase === 'sequence' && !expired) {
           try {
             current = queue[slot + 1] ?? null;
             attribution.advance(row, current);
@@ -384,11 +377,14 @@ export async function audit(tracks, options = {}) {
           }
           row.advanced = advanced;
         }
-        row.durationMs = Date.now() - start;
+        row.durationMs = Date.now() - itemStarted;
         row.result = outcome(row);
         row.evidence = evidence(row);
-        rows.push(row);
-        onResult(row);
+        // A timed-out browser operation may settle during teardown. Publish a
+        // snapshot so those late events cannot rewrite a completed observation.
+        const result = structuredClone(row);
+        rows.push(result);
+        onResult(result);
         if (expired || (phase === 'sequence' && !advanced)) {
           for (let k = slot + 1; k < queue.length; k++) {
             const skipped = {
@@ -410,14 +406,17 @@ export async function audit(tracks, options = {}) {
     }
   }
   try {
-    start = await inspectGraphics(browser, engine, requireMetal);
-    if (hardware && start.acceleration !== 'hardware') throw Error('Could not verify accelerated hardware.');
+    graphicsBefore = await inspectGraphics(browser, engine, requireMetal);
+    if (hardware && graphicsBefore.acceleration !== 'hardware')
+      throw Error('Could not verify accelerated hardware.');
     if (phases.includes('cold'))
       for (let i = 0; i < tracks.length; i++) await session([tracks[i]], 'cold', i);
     if (phases.includes('sequence')) await session(tracks, 'sequence', 0);
     const end = await inspectGraphics(browser, engine, requireMetal);
     const stable =
-      start.acceleration === 'hardware' && end.acceleration === 'hardware' && start.renderer === end.renderer;
+      graphicsBefore.acceleration === 'hardware' &&
+      end.acceleration === 'hardware' &&
+      graphicsBefore.renderer === end.renderer;
     if (hardware && !stable) throw Error('GPU changed or hardware verification failed.');
     return {
       schema: 2,
@@ -426,8 +425,8 @@ export async function audit(tracks, options = {}) {
       durationMs: Date.now() - started,
       transitions,
       display: mobile ? 'emulated-mobile' : hardware || headed ? 'headed-desktop' : 'headless-desktop',
-      graphics: { start, end, stableHardware: stable },
-      ...(requireMetal ? { metal: { start, end } } : {}),
+      graphics: { start: graphicsBefore, end, stableHardware: stable },
+      ...(requireMetal ? { metal: { start: graphicsBefore, end } } : {}),
       engine,
       version: browser.version(),
       viewport,
@@ -437,7 +436,8 @@ export async function audit(tracks, options = {}) {
       rows,
       repeatedMotion: tracks.flatMap((_, i) => {
         const records = rows.filter((r) => r.index === i);
-        if (plans[i].webgpu && (!stable || !start.hardwareAdapter || !end.hardwareAdapter)) return [];
+        if (plans[i].webgpu && (!stable || !graphicsBefore.hardwareAdapter || !end.hardwareAdapter))
+          return [];
         if (transitions.some((t) => t.attribution === 'ambiguous' && (t.from === i || t.to === i))) return [];
         return records.length === 1 + cycles &&
           records[0].phase === 'cold' &&

@@ -88,7 +88,7 @@ test('interactive canvas waits for a deliberate tap and releases the frame on Ne
   const report = await audit([item], { mobile: true, dpr: 1, settle: 900, interval: 350, deadline: 17000 });
   assert.deepEqual(report.repeatedMotion, []);
   assert(report.rows.every((row) => row.result === 'inspect-still-or-interactive'));
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.CHROME_BIN });
   try {
     const page = await browser.newPage({
       isMobile: true,
@@ -96,7 +96,7 @@ test('interactive canvas waits for a deliberate tap and releases the frame on Ne
       viewport: { width: 384, height: 800 },
       offline: true,
     });
-    await page.setContent(await shell());
+    await page.setContent(await shell({ automation: true }));
     await page.evaluate((items) => window.loadPlaylist({ items }), [item, samples.items[1]]);
     const canvas = page.frameLocator('iframe[title="Tap to change"]').locator('canvas');
     const pixel = () => canvas.evaluate((c) => Array.from(c.getContext('2d').getImageData(0, 0, 1, 1).data));
@@ -110,6 +110,140 @@ test('interactive canvas waits for a deliberate tap and releases the frame on Ne
     await page.getByRole('button', { name: 'Next', exact: true }).tap();
     await page.locator('.stage[data-status="image-loaded"] img').waitFor();
     assert.equal(await page.locator('iframe').count(), 0);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the Chromium sandbox is mandatory in every audit mode', async () => {
+  const { launchOptions } = await import('../lab/runner.mjs');
+  for (const hardware of [true, false])
+    for (const headed of [true, false]) {
+      const options = launchOptions('chromium', { hardware, headed });
+      assert.equal(options.chromiumSandbox, true);
+      assert(!options.args.includes('--no-sandbox'));
+      assert(!options.args.includes('--enable-unsafe-swiftshader'));
+    }
+});
+
+test('a poster never qualifies as the original or stops its deadline', async () => {
+  const { chromium } = await import('playwright');
+  const { build } = await import('esbuild');
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      loader: 'tsx',
+      contents: `
+      import {createRoot} from 'react-dom/client';
+      import {OnChainArtworkViewer} from './src/viewer';
+      const root = createRoot(document.querySelector('main'));
+      window.show = (name, policy) => {
+        window.signals = [];
+        root.render(<OnChainArtworkViewer
+          media={{type:'image',uri:'https://demo.invalid/'+name,poster:'https://demo.invalid/preview'}}
+          progressiveImagePoster posterPolicy={policy} stallTimeoutMs={1500}
+          onEvidence={e=>signals.push(e)} onReady={()=>signals.push('ready')}
+          onTerminalError={()=>signals.push('failed')}/>);
+      }
+    `,
+    },
+    bundle: true,
+    write: false,
+    jsx: 'automatic',
+  });
+  const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.CHROME_BIN });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(7500);
+    const requests = [];
+    let release;
+    const delayed = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/*', async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      requests.push(path);
+      if (path === '/stall') return;
+      if (path === '/delayed') await delayed;
+      await route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>',
+      });
+    });
+    await page.setContent('<main></main>');
+    await page.addScriptTag({ content: outputFiles[0].text });
+    await page.evaluate(() => show('direct'));
+    await page.waitForFunction(() => signals.includes('ready'));
+    assert.deepEqual(requests, ['/direct']);
+    await page.evaluate(() => show('delayed', 'allow'));
+    await page.waitForFunction(() => signals.includes('poster-loaded'));
+    assert.deepEqual(await page.evaluate(() => signals), ['poster-loaded']);
+    release();
+    await page.waitForFunction(() => signals.includes('ready'));
+    assert.deepEqual(await page.evaluate(() => signals), ['poster-loaded', 'image-loaded', 'ready']);
+    await page.evaluate(() => show('stall', 'allow'));
+    await page.waitForFunction(() => signals.includes('failed'));
+    assert.deepEqual(await page.evaluate(() => signals), ['poster-loaded', 'failed']);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('only the current opaque frame can signal readiness', async () => {
+  const { chromium } = await import('playwright');
+  const { build } = await import('esbuild');
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      loader: 'tsx',
+      contents: `
+      import {createRoot} from 'react-dom/client';
+      import {OnChainArtworkViewer} from './src/viewer';
+      const root = createRoot(document.querySelector('main'));
+      window.signals = [];
+      window.show = (tokenId) => root.render(<OnChainArtworkViewer
+        media={{type:'generative',uri:'data:text/html,<canvas></canvas>'}}
+        identity={{tokenId}}
+        transport={{frameHandshake:()=>({ready:'paint',request:'check'})}}
+        onEvidence={e=>signals.push(e)} onReady={()=>signals.push('ready')}/>);
+    `,
+    },
+    bundle: true,
+    write: false,
+    jsx: 'automatic',
+  });
+  const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.CHROME_BIN });
+  try {
+    const page = await browser.newPage({ offline: true });
+    page.setDefaultTimeout(7500);
+    await page.setContent('<main></main>');
+    await page.addScriptTag({ content: outputFiles[0].text });
+    await page.evaluate(() => show('1'));
+    const canvas = page.frameLocator('iframe').locator('canvas');
+    await canvas.waitFor();
+    await page.evaluate(() => {
+      window.oldFrame = document.querySelector('iframe').contentWindow;
+      show('2');
+    });
+    await page.locator('[data-token-id="2"] iframe').waitFor();
+    await canvas.waitFor();
+    await page.evaluate(() => {
+      const current = document.querySelector('iframe').contentWindow;
+      for (const [source, origin] of [
+        [window.oldFrame, 'null'],
+        [window, 'null'],
+        [current, 'https://other.invalid'],
+      ]) {
+        dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'paint' } }));
+      }
+    });
+    assert.deepEqual(await page.evaluate(() => signals), []);
+    await canvas.evaluate(() => {
+      parent.postMessage({ type: 'paint' }, '*');
+      parent.postMessage({ type: 'paint' }, '*');
+    });
+    await page.waitForFunction(() => signals.includes('ready'));
+    assert.deepEqual(await page.evaluate(() => signals), ['frame-signalled', 'ready']);
   } finally {
     await browser.close();
   }

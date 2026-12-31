@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, open, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { readPlaylist } from '../dist/playlist.js';
 import { audit } from './runner.mjs';
@@ -15,6 +15,7 @@ const flags = [
   'allow-audio',
 ];
 const strings = ['profile', 'report', 'cycles', 'dpr', 'settle', 'interval', 'deadline'];
+let output;
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -25,7 +26,11 @@ try {
     },
   });
   if (positionals.length > 1) throw Error();
-  const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
+  const read = async (path) => {
+    const file = await stat(path);
+    if (!file.isFile() || file.size > 64 * 1024 * 1024) throw Error('Expected a file of at most 64 MiB.');
+    return JSON.parse(await readFile(path, 'utf8'));
+  };
   const input = positionals.length ? await read(positionals[0]) : { items: samples.items.slice(0, 2) };
   const origins = values.origin || [];
   if (origins.some((o) => new URL(o).origin !== o || !o.startsWith('https://'))) throw Error();
@@ -35,6 +40,8 @@ try {
       .map((k) => [k, Number(values[k])]),
   );
   const list = readPlaylist(input);
+  const profile = 'profile' in values ? await read(values.profile) : undefined;
+  if ('report' in values) output = await open(values.report, 'wx', 0o600);
   const report = await audit(list, {
     origins,
     mobile: !!values.mobile,
@@ -44,11 +51,11 @@ try {
     requireHardware: !!values['require-hardware'],
     allowGestures: !!values['allow-gestures'],
     allowAudio: !!values['allow-audio'],
-    profile: 'profile' in values ? await read(values.profile) : undefined,
+    profile,
     ...timing,
   });
   const json = JSON.stringify(report, null, 2) + '\n';
-  if ('report' in values) await writeFile(values.report, json, { flag: 'wx', mode: 0o600 });
+  if (output) await output.writeFile(json);
   else process.stdout.write(json);
   if (
     report.rows.some((r) => ['failed', 'inconclusive', 'not-run'].includes(r.result)) ||
@@ -59,14 +66,18 @@ try {
 } catch (e) {
   if (e.code === 'EEXIST') console.error('Report already exists. Choose a new path.');
   else if (
-    /^(Metal verification requires|Hardware verification requires|Could not verify accelerated|GPU changed|Invalid audit settings)/.test(
+    /^(Metal verification requires|Hardware verification requires|Could not verify accelerated|GPU changed|Invalid audit settings|Expected a direct browser source at item|Expected a playlist|Empty playlist|Unsupported media type|Playlist exceeds|Expected a file of at most|Choose a medium|Expected a device pixel ratio)/.test(
       e.message,
     )
   )
     console.error(e.message);
+  else if (/sandbox|browserType.launch/i.test(e.message))
+    console.error('Browser launch failed. Check the browser installation and OS sandbox support.');
   else
     console.error(
       'Audit could not run. Check the build, Playwright browser, input files, HTTPS origins and timing options.',
     );
   process.exitCode = 2;
+} finally {
+  await output?.close();
 }

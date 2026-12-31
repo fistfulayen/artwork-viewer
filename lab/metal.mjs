@@ -92,3 +92,9 @@ export async function inspectGraphics(browser, engine, metal) {
     await context.close();
   }
 }
+
+// A clean context can establish capability, never execution inside the work.
+export function webgpuIssue(exposed, graphics) {
+  if (!exposed || graphics.webgpuAvailable === false) return 'webgpu-unavailable';
+  if (!graphics.hardwareAdapter) return 'webgpu-unconfirmed';
+}

@@ -33,13 +33,14 @@ function Lab() {
     problem('');
   }
   useEffect(() => {
+    if (!__AUTOMATION__) return;
     window.loadPlaylist = load;
     window.resolveArtworkUrl = resolveArtworkUrl;
     return () => {
       delete window.loadPlaylist;
       delete window.resolveArtworkUrl;
     };
-  });
+  }, []);
   const step = (n) => move((position + n + tracks.length) % tracks.length);
   useEffect(() => {
     const shortcut = (e) => {
@@ -101,7 +102,9 @@ function Lab() {
               accept=".json"
               onChange={async (e) => {
                 try {
-                  load(JSON.parse(await e.target.files[0].text()));
+                  const file = e.target.files[0];
+                  if (!file || file.size > 64 * 1024 * 1024) throw Error();
+                  load(JSON.parse(await file.text()));
                 } catch {
                   problem('Invalid file. Check each source and medium.');
                 }
