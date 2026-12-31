@@ -1,0 +1,212 @@
+{
+  "sets": [
+    {
+      "id": "on-rotation",
+      "title": "On Rotation",
+      "note": "Four works from Hedvig and Ian’s collection. From Kim’s stripes to Kazuhiro’s digital sunset, with a little melting type along the way. Tap ♡ to make a mix.",
+      "tracks": ["alternate", "meltdown", "spring", "memories"]
+    },
+    {
+      "id": "kim-asendorf",
+      "title": "Kim Asendorf",
+      "note": "I think of Kim’s work like a record I didn’t quite get on the first listen. Now I keep putting it back on.",
+      "tracks": ["event-horizon", "alternate", "chrome-channel", "cargo"]
+    },
+    {
+      "id": "andreas-gysin",
+      "title": "Andreas Gysin",
+      "note": "Start with the type on the screen. See how long it takes before you stop trying to read it.",
+      "tracks": ["meltdown", "x-y-z", "gyricon", "win-win"]
+    },
+    {
+      "id": "artblocks-curated",
+      "title": "Art Blocks Curated",
+      "note": "A digital sunset, a wash of pink, a geometric race and a little world under Golan Levin’s microscope.",
+      "tracks": ["memories", "endless-nameless", "geometry-runners", "cytographia"]
+    },
+    {
+      "id": "harm-van-den-dorpel",
+      "title": "Harm van den Dorpel",
+      "note": "Watch the edges of Venster. Then try Spring. A few stray marks get a lot more interesting if you leave them alone.",
+      "tracks": ["venster", "quantizer", "spring", "entfaltung"]
+    },
+    {
+      "id": "casey-reas",
+      "title": "Casey REAS",
+      "note": "Four rooms, four different senses of time. Stay a while with Network C before you move on to the next one.",
+      "tracks": ["empty-rooms", "network-c", "cosmos", "century"]
+    }
+  ],
+  "editions": [
+    {
+      "id": "endless-nameless",
+      "show": "artblocks-curated",
+      "slug": "0xa7d8d9ef8d8ce8992df33d8b8cf4aebabd5bd270-120000793",
+      "title": "Endless Nameless #793",
+      "artist": "Rafaël Rozendaal",
+      "sha256": "4e9a2d82c74a5f722b1f7e6e0825bb5e9c6cfeacccd311b3c0cc2b20c9a9cc03",
+      "documentHash": "134171ae62c034b0f1f1f99e3b2c5ee488e871e1500a5b0f9e4a88151f881492"
+    },
+    {
+      "id": "cosmos",
+      "show": "casey-reas",
+      "slug": "0x0000000c687daed0fba60d1dba4e5f6149e8b894-4",
+      "title": "Ex Nihilo (Cosmos) #4",
+      "artist": "Casey REAS",
+      "sha256": "7a0e8969a1d4273e8576d03a1de924d0664c3faf1e3a463a9cb0c26bee4e7107",
+      "documentHash": "aeebdb3ebc09ccb59a822c3321f3c4e4c205c6ab2c0fe2a910e79d92f63a6973"
+    },
+    {
+      "id": "alternate",
+      "show": "kim-asendorf",
+      "slug": "0x8bd8eab9655573165fdafa404e72dc5e769a83fa-166",
+      "title": "Alternate 166v1",
+      "artist": "Kim Asendorf",
+      "sha256": "7621ed1d3137cf9de4b0d2cd0b35ae1fd049dac12786d883f43fa26c5e3bd95c"
+    },
+    {
+      "id": "chrome-channel",
+      "show": "kim-asendorf",
+      "slug": "0x48bc9d4c4e9ea77afbc200b255ed7907977f5df3-123",
+      "title": "Chrome Channel 123",
+      "artist": "Kim Asendorf & Leander Herzog",
+      "sha256": "603b73724b5388b66671f1a642fde3d58fe14a4cc6dd07fb45f56de3cbb5373e"
+    },
+    {
+      "id": "event-horizon",
+      "show": "kim-asendorf",
+      "slug": "0x0a1bbd57033f57e7b6743621b79fcb9eb2ce3676-44000071",
+      "title": "Event Horizon #71",
+      "artist": "Kim Asendorf",
+      "sha256": "cd1251f3f0d32feda87cb88d7938b95fb6a1dbbad41f0d2234db60a72cce2221",
+      "documentHash": "b545c47d64a088bf85eba42640d3f804e8272e1569eb1380febbb733696f70bf"
+    },
+    {
+      "id": "cargo",
+      "show": "kim-asendorf",
+      "slug": "0x99a9b7c1116f9ceeb1652de04d5969cce509b069-426000782",
+      "title": "Cargo #782",
+      "artist": "Kim Asendorf",
+      "sha256": "a98147cee7ffc1742cdfcfc8bfdc12f967d2ad7060ae9b3c904dadd745809c9c",
+      "documentHash": "0c6155b11d71deb4816ab6bcee9854d78558551993038acf8b2d69d0771aaf82"
+    },
+    {
+      "id": "meltdown",
+      "show": "andreas-gysin",
+      "slug": "0x783508684592c83deb3028d12f1886f08c88b4e7-2",
+      "title": "Meltdown #2",
+      "artist": "Andreas Gysin",
+      "sha256": "0e9f562cfe91b9e7fb1d3a7faa66ff91a0e79de33457ddee8fae1676e18b5161"
+    },
+    {
+      "id": "x-y-z",
+      "show": "andreas-gysin",
+      "slug": "0xb77c7520574795d4cb5766920044a2bfdea6ad1f-263",
+      "title": "X-Y-Z #263",
+      "artist": "Andreas Gysin",
+      "sha256": "4b04392d9db7d7ff9d3abbfec9f1a0759da340ba1624a93d22371fc9d211a4a2"
+    },
+    {
+      "id": "win-win",
+      "show": "andreas-gysin",
+      "slug": "0xdd29ff0d8ca027725858307658c234ecf7d52616-6",
+      "title": "Win-Win #6",
+      "artist": "Andreas Gysin",
+      "sha256": "4d758dfdc9332a130e776d31c357936ddf648b3ca7b01ce7bca3383b2c603c9a"
+    },
+    {
+      "id": "gyricon",
+      "show": "andreas-gysin",
+      "slug": "0x6209f12493cbfee0d9ec53c3cd8d6b9e4ad2abaa-14",
+      "title": "Gyricon #10 | AOLS #14",
+      "artist": "Andreas Gysin",
+      "sha256": "b52fc6dcf061072ff71308c73e0c819a8169c62496323be936e678c3508d33dd"
+    },
+    {
+      "id": "spring",
+      "show": "harm-van-den-dorpel",
+      "slug": "0x16c58b6f006d26226be8c1857f1cf93b92a75b60-1",
+      "title": "Stained Unravel, Spring",
+      "artist": "Harm van den Dorpel",
+      "sha256": "c3488b5e3fc91fbc379a300e7cbc58ace7e384959de763b16c7251576725b037"
+    },
+    {
+      "id": "venster",
+      "show": "harm-van-den-dorpel",
+      "slug": "0x49c804f27153ec24c332a5aed3a8823a7a44c900-87",
+      "title": "Venster #87",
+      "artist": "Harm van den Dorpel",
+      "sha256": "0f495a03e90381693a1cd403e8fc19ddd26fc53e45eb0059b262cb01f26ded81"
+    },
+    {
+      "id": "quantizer",
+      "show": "harm-van-den-dorpel",
+      "slug": "0x23b72f7458a204446983f544d655df10f70533e9-139",
+      "title": "Quantizer ༡༣༩",
+      "artist": "Harm van den Dorpel",
+      "sha256": "3d3bda153a59ffbea1f2e5bd29890715cd7e252c33caa7c9d3f8c23a962c0bf9"
+    },
+    {
+      "id": "entfaltung",
+      "show": "harm-van-den-dorpel",
+      "slug": "0x983e8df3186aa40eef4e299c4f0133bca0e50276-20",
+      "title": "Entfaltung (20)",
+      "artist": "Harm van den Dorpel",
+      "sha256": "3c243381d11e7acc04c0f83edb10437694a3857b5e8dac8c68d5c410a7542914"
+    },
+    {
+      "id": "memories",
+      "show": "artblocks-curated",
+      "slug": "0x99a9b7c1116f9ceeb1652de04d5969cce509b069-428000211",
+      "title": "Memories of Digital Data #211",
+      "artist": "Kazuhiro Tanimoto",
+      "sha256": "12d4f96e190aea46774cd0ddacb5d7c24a51880cc2ae9a3759fd12926890117f",
+      "documentHash": "ad93ca962cce855bb6c9cbadcef49b2a7fc1948c3c2bbc6b27abafaaf89dbed8"
+    },
+    {
+      "id": "geometry-runners",
+      "show": "artblocks-curated",
+      "slug": "0xa7d8d9ef8d8ce8992df33d8b8cf4aebabd5bd270-138000930",
+      "title": "Geometry Runners #930",
+      "artist": "Rich Lord",
+      "sha256": "b52779b821e1c5df1a712123e01505b8bca214ee016d6541e603eaf480c83dad",
+      "documentHash": "68f1ac0982172466117a38eabf4f65c1894679446d1301fe49472c2848b9ddea"
+    },
+    {
+      "id": "cytographia",
+      "show": "artblocks-curated",
+      "slug": "0x99a9b7c1116f9ceeb1652de04d5969cce509b069-487000127",
+      "title": "Cytographia #127",
+      "artist": "Golan Levin",
+      "sha256": "708987633f63e4b437d13a1107446f7d9ae56f3bf553fc43bb66b83d10337d31",
+      "documentHash": "0f202480294bef125466b3667c3dfac72cace9391c8ae381e1f30a8a5ec95c9c"
+    },
+    {
+      "id": "network-c",
+      "show": "casey-reas",
+      "slug": "0x0a1bbd57033f57e7b6743621b79fcb9eb2ce3676-6000071",
+      "title": "Network C #71",
+      "artist": "Casey REAS",
+      "sha256": "9ded4e34c2469138373b54d4df72b12ff4b99c70c34e6565bc01aa97ddcdfad2",
+      "documentHash": "bbff66f9588088b77c52609eff7a1d038ab1f9dddabe0d99d1fb3b3476b3e190"
+    },
+    {
+      "id": "empty-rooms",
+      "show": "casey-reas",
+      "slug": "0x0a1bbd57033f57e7b6743621b79fcb9eb2ce3676-85000074",
+      "title": "89 Bright x Empty Rooms #74",
+      "artist": "Casey REAS",
+      "sha256": "88989ca42bebcdd2a3f042d16eef1a90e1da834021511eaafedddfe31f074373",
+      "documentHash": "fe8deb548d8557d8dc5384acd13dded76b40904b90e0f8a77f9c0a45bd85a001"
+    },
+    {
+      "id": "century",
+      "show": "casey-reas",
+      "slug": "0xa7d8d9ef8d8ce8992df33d8b8cf4aebabd5bd270-100000878",
+      "title": "CENTURY #878",
+      "artist": "Casey REAS",
+      "sha256": "19ce7d5eca3389ca482b755cfd6807ef88bbc446d7a29d22ca944d4debc41286",
+      "documentHash": "8032192715f9f0ec7b10ec98542f9fa2d4626f73b8cad78266a008f4c5687cd3"
+    }
+  ]
+}

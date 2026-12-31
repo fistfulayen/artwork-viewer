@@ -36,3 +36,7 @@ See the [testing guide](testing.md) for variable sample counts, profiles, graphi
 ## Further work
 
 More physical browser comparisons, nested-document diagnostics, decoded video checks and content manifests are welcome. Optional DP-1 validation and archival adapters should keep wallet indexing, publication, auth and exhibition decisions with the caller.
+
+## Storage inside an opaque frame
+
+Harm van den Dorpel’s *Stained Unravel, Spring* (token 1) writes a grid to `localStorage` on `pagehide`. Even looking up that property throws in a normal sandbox. This edition has no readback path. On secure origins the viewer verifies the full inline URI against a pinned digest before mounting once. It inserts a small in-memory Storage adapter ahead of the original scripts. The original source stays in the playlist and its scripts and token seed stay byte-identical. The adapter lives only in this frame, has a fixed quota and disappears when you leave. It grants no host access, persistence or additional sandbox permission. Titles and playlist flags cannot opt in other documents. The audit records separate original and transport hashes.

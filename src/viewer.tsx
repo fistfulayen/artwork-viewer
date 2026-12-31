@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { sourceCandidates as candidates, type Transport, type Medium } from './source.ts';
+import { useFrameSource } from './use-frame.ts';
 import { resolvePolicyPoster, type PosterPolicy } from './policy.ts';
 
 export type OnChainArtworkMediaType = Medium;
@@ -218,6 +219,7 @@ function Attempt({
   const original = useSources(sources, stallTimeoutMs);
   const poster = useSources(posters, type === 'image' && progressiveImagePoster ? stallTimeoutMs : undefined);
   const { uri, loaded } = original;
+  const frameUri = useFrameSource(type === 'generative' ? uri : undefined);
   const [muted, setMuted] = useState(mutedVideo);
   const [playing, setPlaying] = useState(autoplayVideo);
   const video = useRef<HTMLVideoElement>(null);
@@ -302,7 +304,7 @@ function Attempt({
     // Also request after subscription in case a cached document already loaded.
     frame.postMessage({ type: handshake.request }, '*');
     return () => window.removeEventListener('message', receive);
-  }, [uri, loaded, canMountFrame, handshake?.ready, handshake?.request]);
+  }, [frameUri, loaded, canMountFrame, handshake?.ready, handshake?.request]);
 
   useEffect(() => {
     const element = video.current;
@@ -344,11 +346,11 @@ function Attempt({
             <div className="av-placeholder" />
           </div>
         )}
-        {type === 'generative' && canMountFrame && (
+        {type === 'generative' && canMountFrame && frameUri && (
           <iframe
             key={uri}
             ref={iframe}
-            src={uri}
+            src={frameUri}
             referrerPolicy="no-referrer"
             className="av-fill"
             sandbox={

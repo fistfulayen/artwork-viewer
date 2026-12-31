@@ -2,12 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { OnChainArtworkViewer } from '../src/viewer';
 import { readPlaylist } from '../src/playlist';
-import { resolveArtworkUrl } from '../src/source';
+import { frameSource } from '../src/frame';
+import { mediaTransport, resolveArtworkUrl } from '../src/source';
 import { Diagnostics, labels } from './Diagnostics';
 import { samples, studies } from './demo.mjs';
 
+function initialTracks() {
+  const data = document.getElementById('opening-set');
+  return data ? readPlaylist(JSON.parse(data.textContent)) : samples.items.slice(0, 2);
+}
+
 function Lab() {
-  const [tracks, setTracks] = useState(samples.items.slice(0, 2));
+  const [tracks, setTracks] = useState(initialTracks);
   const [position, setPosition] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [status, setStatus] = useState('loading');
@@ -35,7 +41,7 @@ function Lab() {
   useEffect(() => {
     if (!__AUTOMATION__) return;
     window.loadPlaylist = load;
-    window.resolveArtworkUrl = resolveArtworkUrl;
+    window.resolveArtworkUrl = (source) => frameSource(resolveArtworkUrl(source));
     return () => {
       delete window.loadPlaylist;
       delete window.resolveArtworkUrl;
@@ -58,7 +64,13 @@ function Lab() {
         <span className="brand">
           <b aria-hidden>◩</b> Artwork Viewer
         </span>
-        <span className="version">PLAYBACK LAB &nbsp; / &nbsp; 02</span>
+        {document.getElementById('opening-set') ? (
+          <a className="playlists" href="https://fistfulayen.github.io/artwork-viewer/gallery/">
+            Playlists ↗
+          </a>
+        ) : (
+          <span className="version">PLAYBACK LAB &nbsp; / &nbsp; 02</span>
+        )}
         <button className="diagnose" onClick={() => setDiagnosing(true)}>
           Diagnostics
         </button>
@@ -113,7 +125,7 @@ function Lab() {
             />
           </label>
           <button type="button" onClick={() => load({ items: studies })}>
-            Try six examples
+            Run six test cases
           </button>
           {error && <span role="alert">{error}</span>}
         </form>
@@ -130,6 +142,7 @@ function Lab() {
         <OnChainArtworkViewer
           key={epoch}
           media={{ uri: work.source, type: work.type }}
+          transport={!__AUTOMATION__ && work.type !== 'generative' ? mediaTransport : undefined}
           identity={{ ...work.identity, title: work.title }}
           showControls={work.type === 'video'}
           stallTimeoutMs={work.type === 'generative' ? stallMs : Math.min(stallMs, 25000)}

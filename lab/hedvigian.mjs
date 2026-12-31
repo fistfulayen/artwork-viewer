@@ -1,5 +1,5 @@
 // Public gallery adapter. No wallet access, database client or login.
-import { readFileSync } from 'node:fs';
+import origins from '../examples/hedvigian-origins.json' with { type: 'json' };
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseIpfsRenderSource } from '../dist/ipfs.js';
 import { readPlaylist } from '../dist/playlist.js';
@@ -8,9 +8,7 @@ import { SetupError } from './errors.mjs';
 import { digest } from './report.mjs';
 
 export const gallery = 'https://www.hedvigian.com';
-const allowedOrigins = new Set(
-  JSON.parse(readFileSync(new URL('../examples/hedvigian-origins.json', import.meta.url), 'utf8')),
-);
+const allowedOrigins = new Set(origins);
 const token = /^(0x[0-9a-f]{40}|kt1[a-z0-9]{33}):(\d+)$/i;
 
 export async function publicJson(path, request = fetch, wait = sleep) {
@@ -126,6 +124,14 @@ function transport(uri, type) {
     return root + (root.includes('?') ? '&' : '?') + 'cd=12' + uri.slice(root.length);
   }
   const ipfs = parseIpfsRenderSource(uri);
+  // The document relay buffers whole objects and cannot seek. Public
+  // videos need Range. Keep credentialed URLs on their original host.
+  if (ipfs && type === 'video' && !ipfs.search && !ipfs.hash) {
+    const source = resolveArtworkUrl(uri);
+    const base = 'https://ipfs.io/ipfs/';
+    if (source.startsWith(base + ipfs.cid))
+      return 'https://ipfs.filebase.io/ipfs/' + source.slice(base.length);
+  }
   if (ipfs && (type === 'generative' || type === 'image')) {
     const parts = [ipfs.cid, ...ipfs.path].map(encodeURIComponent).join('/');
     return gallery + '/api/render/ipfs/' + parts + ipfs.search + ipfs.hash;

@@ -1,6 +1,6 @@
 {
   "name": "@hedvigian/artwork-viewer",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Original-source digital art viewer for React, with a browser playback lab.",
   "license": "ISC",
   "type": "module",

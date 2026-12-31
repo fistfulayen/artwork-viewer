@@ -314,3 +314,32 @@ button:disabled {
     font-size: 21px;
   }
 }
+.playlists {
+  color: inherit;
+  font: 600 14px system-ui;
+  text-underline-offset: 4px;
+}
+@media (max-width: 580px) {
+  header:has(.playlists) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 1fr 1fr;
+    column-gap: 6px;
+    row-gap: 0;
+    height: 74px;
+  }
+  header:has(.playlists) .brand {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    line-height: 1.05;
+  }
+  .playlists {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 12px;
+  }
+  header:has(.playlists) button {
+    grid-row: 1 / -1;
+  }
+}

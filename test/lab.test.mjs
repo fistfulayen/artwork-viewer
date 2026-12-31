@@ -36,7 +36,7 @@ test('touch diagnostics report omits private data and makes no live claim', asyn
     assert.equal(JSON.parse(raw).status, 'frame-loaded');
     await tap('Close');
     await tap('Open artwork +');
-    await tap('Try six examples');
+    await tap('Run six test cases');
     await tap('Next');
     await page.getByText('Eccentric circles').waitFor();
   } finally {

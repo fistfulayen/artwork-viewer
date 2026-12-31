@@ -1,4 +1,4 @@
-import { parseGatewayPath, parseIpfsRenderSource } from './ipfs.ts';
+import { isValidIpfsCid, parseGatewayPath, parseIpfsRenderSource } from './ipfs.ts';
 
 export type Medium = 'generative' | 'image' | 'video';
 export interface Gateways {
@@ -19,6 +19,28 @@ export function isOnchfsSource(value: string) {
   return ONCHFS_ROOT.test(value) && safePath(value);
 }
 
+// A bare IPFS directory can redirect to a trailing slash and discard
+// location.search. The oldest fxhash editions seed themselves from that
+// exact string. Never rewrite a signed request or a path to a named file.
+function seededDirectory(suffix: string) {
+  const split = suffix.indexOf('?');
+  if (split < 0 || !isValidIpfsCid(suffix.slice(0, split))) return suffix;
+  const query = suffix.slice(split + 1).split('#', 1)[0];
+  const keys = [...new URLSearchParams(query).keys()];
+  if (
+    !keys.includes('fxhash') ||
+    !keys.every((key) => /^fx(hash|iteration|minter|params|context)$/.test(key))
+  )
+    return suffix;
+  return suffix.slice(0, split) + '/' + suffix.slice(split);
+}
+
+// Interactive clients may opt into retries for public, unsigned IPFS
+// images and video. Scripts need a validated document relay instead.
+export const mediaTransport: Transport = {
+  ipfsAlternates: ['https://ipfs.filebase.io/ipfs/', 'https://gateway.pinata.cloud/ipfs/'],
+};
+
 // Never reconstruct search parameters. Some generators read the raw query,
 // including ordering, repeated keys, plus signs and percent escapes.
 function gateway(base: string, suffix: string): string {
@@ -38,8 +60,12 @@ export function resolveArtworkUrl(value: string, gateways: Gateways = {}) {
   }
   if (value.startsWith('ipfs://')) {
     if (!parseIpfsRenderSource(value)) return '';
-    return gateway(ipfs, value.slice(7).replace(/^ipfs\//i, ''));
+    return gateway(ipfs, seededDirectory(value.slice(7).replace(/^ipfs\//i, '')));
   }
+  const publicGateway = value.match(
+    /^https:\/\/(?:ipfs\.io|ipfs\.filebase\.io|gateway\.pinata\.cloud|dweb\.link)\/ipfs\//,
+  );
+  if (publicGateway) return publicGateway[0] + seededDirectory(value.slice(publicGateway[0].length));
   if (value.startsWith('ar://')) {
     if (!safePath(value) || !/^ar:\/\/[a-zA-Z0-9_-]{43}(?:[/?#]|$)/.test(value)) return '';
     return gateway(ar, value.slice(5));

@@ -1,9 +1,10 @@
 import { galleryDocument } from './document.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { mediaTransport } from '../src/source';
 import { OnChainArtworkViewer } from '../src/viewer';
 
-const { items, title, demo, issues } = JSON.parse(document.getElementById('collection').textContent);
+const { items, title, sets, issues } = JSON.parse(document.getElementById('collection').textContent);
 // Capture only the trusted shell before mounting any work. A saved mix never
 // copies the source document, the player's DOM, or the rest of the collection.
 const shell = {
@@ -15,9 +16,9 @@ document.title = title + ' · Artwork Viewer';
 const all = items.map((_, i) => i);
 const labels = { generative: 'Web', image: 'Image', video: 'Video' };
 const num = (n) => String(n).padStart(2, '0');
-const credit = (item) => item.artist || item.collection || (demo ? 'Playback Lab' : '');
+const credit = (item) => item.artist || item.collection || '';
 const agentPrompt =
-  'Make me a private gallery using https://github.com/fistfulayen/artwork-viewer/blob/v0.4.0/skills/make-art-gallery/SKILL.md. Call it “After Hours”. Give me a local HTML file I can open, shuffle and pick favorites from. My public addresses are …';
+  'Make me a private gallery using https://github.com/fistfulayen/artwork-viewer/blob/v0.4.1/skills/make-art-gallery/SKILL.md. Call it “After Hours”. Give me a local HTML file I can open, shuffle and pick favorites from. My public addresses are …';
 function shuffled(indices) {
   const copy = [...indices];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -26,15 +27,15 @@ function shuffled(indices) {
   }
   return copy;
 }
-function download(indices, asGallery) {
+function download(indices, asGallery, name = 'my-mix') {
   const picked = indices.map((i) => items[i]);
   const data = asGallery
-    ? galleryDocument(shell, { title: 'My mix', items: picked, issues: {}, demo: false })
+    ? galleryDocument(shell, { title: 'My mix', items: picked, issues: {} })
     : JSON.stringify({ items: picked }, null, 2);
   const blob = new Blob([data], { type: asGallery ? 'text/html' : 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = asGallery ? 'my-mix.html' : 'my-mix.json';
+  a.download = name + (asGallery ? '.html' : '.json');
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
@@ -72,7 +73,7 @@ function Sleeve() {
       </svg>
       <h1>{title}</h1>
       <div className="imprint">
-        <span>{demo ? 'Sampler' : 'Private collection'}</span>
+        <span>Private collection</span>
         <span>
           {num(all.length)} {all.length === 1 ? 'work' : 'works'}
         </span>
@@ -80,6 +81,67 @@ function Sleeve() {
     </div>
   );
 }
+function currentSet() {
+  return sets?.find((s) => s.id === location.hash.slice(1)) ?? sets?.[0];
+}
+
+function Playlists({ active }) {
+  return (
+    <nav className="sets" aria-label="Hedvigian playlists">
+      {sets.map((s) => (
+        <a key={s.id} href={'#' + s.id} aria-current={active === s ? 'page' : undefined}>
+          {s.title}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function Cover({ set, play }) {
+  const first = items[set.tracks[0]];
+  return (
+    <div className="sleeve featured">
+      <div className="imprint">
+        <span>Hedvigian / {num(sets.indexOf(set) + 1)}</span>
+        <span>{num(set.tracks.length)} works</span>
+      </div>
+      <div className="cover">
+        <div className="canvas" aria-hidden="true" inert>
+          <OnChainArtworkViewer
+            key={set.id}
+            media={{ uri: first.source, type: first.type }}
+            identity={{ title: first.title, artist: first.artist }}
+            posterPolicy="never"
+            showControls={false}
+            stallTimeoutMs={90000}
+          />
+        </div>
+        <button className="play-cover" aria-label={'Play ' + first.title} onClick={play} />
+      </div>
+      <h1>{set.title}</h1>
+      <div className="caption">
+        ▶ {first.artist} · {first.title}
+      </div>
+    </div>
+  );
+}
+
+function ArtworkLink({ item }) {
+  if (!item.hedvigian) return null;
+  return (
+    <a
+      className="art-link"
+      aria-label={'View ' + item.title + ' on Hedvigian'}
+      title="View on Hedvigian"
+      href={item.hedvigian}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      ↗
+    </a>
+  );
+}
+
 function AgentPrompt() {
   const [copied, setCopied] = useState(false);
   const input = useRef(null);
@@ -169,6 +231,7 @@ function Player({ queue, start, back, star }) {
         <OnChainArtworkViewer
           key={i}
           media={{ uri: item.source, type: item.type }}
+          transport={item.type !== 'generative' ? mediaTransport : undefined}
           identity={{ title: item.title, artist: item.artist }}
           posterPolicy="never"
           stallTimeoutMs={90000}
@@ -185,8 +248,13 @@ function Player({ queue, start, back, star }) {
       <footer>
         <div className="track">
           <strong>{item.title}</strong>
-          <small>{[credit(item), evidence].filter(Boolean).join(' · ')}</small>
+          <small>
+            {[credit(item), item.hedvigian && evidence === 'Frame only' ? null : evidence]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
         </div>
+        <ArtworkLink item={item} />
         {star(i)}
         <button aria-label="Previous" disabled={queue.length === 1} onClick={() => step(-1)}>
           ←
@@ -199,11 +267,22 @@ function Player({ queue, start, back, star }) {
   );
 }
 function Gallery() {
+  const [active, setActive] = useState(currentSet);
   const [mix, setMix] = useState([]);
   const [only, setOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [play, setPlay] = useState(null);
   const [limit, setLimit] = useState(50);
+  useEffect(() => {
+    if (!sets) return;
+    const change = () => {
+      setActive(currentSet());
+      setPlay(null);
+      tab(false);
+    };
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
   function star(i) {
     const liked = mix.includes(i);
     return (
@@ -221,7 +300,8 @@ function Gallery() {
     );
   }
   if (play) return <Player {...play} back={() => setPlay(null)} star={star} />;
-  const list = (only ? mix : all).filter((i) => {
+  const visible = active?.tracks ?? all;
+  const list = (only ? mix : visible).filter((i) => {
     const item = items[i],
       ref = item.provenance?.contract;
     return [
@@ -243,20 +323,38 @@ function Gallery() {
     setLimit(50);
   }
   return (
-    <div className="library">
+    <div className={sets ? 'library sampler' : 'library'}>
       <header>
         <span className="brand">◩ &nbsp;Artwork Viewer</span>
-        <small>GALLERY &nbsp; / &nbsp; 04</small>
+        {active ? (
+          <a
+            className="collection-link"
+            href="https://www.hedvigian.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Hedvigian ↗
+          </a>
+        ) : (
+          <small>GALLERY &nbsp; / &nbsp; 04</small>
+        )}
       </header>
+      {active && <Playlists active={active} />}
       <div className="spread">
         <aside>
-          <Sleeve />
-          {demo && <AgentPrompt />}
+          {active ? (
+            <>
+              <Cover set={active} play={() => setPlay({ queue: active.tracks, start: 0 })} />
+              <AgentPrompt />
+            </>
+          ) : (
+            <Sleeve />
+          )}
         </aside>
         <section className="index">
           <div className="tabs">
             <button aria-pressed={!only} onClick={() => tab(false)}>
-              All works
+              {active ? 'Playlist' : 'All works'}
             </button>
             <button disabled={!mix.length} aria-pressed={only} onClick={() => tab(true)}>
               My mix · {mix.length}
@@ -268,8 +366,10 @@ function Gallery() {
             )}
           </div>
           <p>
-            {demo
-              ? 'Pick a work to play. Tap ♡ to make a mix in the order you want.'
+            {active
+              ? only
+                ? 'Picked across playlists, in the order you chose.'
+                : active.note
               : 'Anyone can send you a token. Play only trusted works. External hosts can see your IP. Tap ♡ to build a mix.'}
           </p>
           {mix.length > 0 && (
@@ -313,15 +413,26 @@ function Gallery() {
                   <span className="track">
                     <strong>{item.title}</strong>
                     <small>
-                      {[credit(item), ref && ref.chain + ' #' + ref.tokenId].filter(Boolean).join(' · ')}
+                      {[credit(item), !active && ref && ref.chain + ' #' + ref.tokenId]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </small>
                   </span>
-                  <small>{labels[item.type]}</small>
+                  {!active && <small>{labels[item.type]}</small>}
                 </button>
+                <ArtworkLink item={item} />
                 {star(i)}
               </div>
             );
           })}
+          {active && !only && !search && (
+            <p className="export-set">
+              <button className="json" onClick={() => download(active.tracks, false, active.id)}>
+                Download this playlist ↓
+              </button>{' '}
+              · JSON for Playback Lab
+            </p>
+          )}
           {limit < list.length && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
           {Object.keys(issues).length > 0 && (
             <details>
