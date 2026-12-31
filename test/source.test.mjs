@@ -12,7 +12,8 @@ const hash = 'f'.repeat(64),
 test('resolve native and legacy transport without changing an edition', () => {
   for (const root of ['onchfs://', 'https://onchfs.fxhash2.xyz/'])
     assert.equal(resolveArtworkUrl(root + hash + seed), 'https://onchain.versecontent.com/' + hash + seed);
-  assert.equal(resolveArtworkUrl('ar://abc' + seed), 'https://arweave.net/abc' + seed);
+  const tx = 'a'.repeat(43);
+  assert.equal(resolveArtworkUrl('ar://' + tx + seed), 'https://arweave.net/' + tx + seed);
   assert.equal(
     artBlocksUrl(1, '0x' + '0'.repeat(40), '90071992547409931234')
       .split('/')
@@ -66,4 +67,50 @@ test('content evidence beats labels and unsupported items require a decision', (
   const [track] = readPlaylist({ dpVersion: '1.1.0', items: [item] });
   assert.equal(track.identity.tokenId, item.provenance.contract.tokenId);
   assert.equal(track.source, item.source);
+});
+
+test('untrusted gateway addresses stay off image relays and fallback hosts', () => {
+  let calls = 0;
+  const transport = {
+    imageProxy() {
+      calls++;
+      return '/image';
+    },
+    ipfsAlternates: ['https://mirror.example/ipfs/'],
+  };
+  for (const uri of [
+    'https://other.example/ipfs/' + cid,
+    'https://ipfs.io/ipfs/' + cid + '?access_token=secret',
+    'https://ipfs.io/ipfs/' + cid + '#private',
+  ])
+    assert.deepEqual(sourceCandidates(uri, transport, true), [uri]);
+  assert.equal(calls, 0);
+});
+
+test('native addresses cannot leave their content root', () => {
+  for (const uri of [
+    'ipfs://invalid',
+    'ipfs://' + cid + '/../file',
+    'ar://' + 'a'.repeat(43) + '/%2e%2e/file',
+    'ar://abc',
+  ]) {
+    assert.deepEqual(sourceCandidates(uri), []);
+    assert.throws(() => readPlaylist({ source: uri, type: 'generative' }));
+  }
+});
+
+test('only trusted hosts can opt a playlist into local resources', () => {
+  for (const source of [
+    '/account',
+    'https://localhost/private',
+    'http://127.0.0.1:8000/image',
+    'https://[::1]/image',
+  ]) {
+    const item = { source, type: 'image' };
+    assert.throws(() => readPlaylist(item));
+    assert.equal(readPlaylist(item, { allowLocal: true })[0].source, source);
+  }
+  for (const ipfsGateway of ['https://gateway.invalid', 'https://gateway.invalid/?path=/']) {
+    assert.deepEqual(sourceCandidates('ipfs://' + cid, { ipfsGateway }), []);
+  }
 });
