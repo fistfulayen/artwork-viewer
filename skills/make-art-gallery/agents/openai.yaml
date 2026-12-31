@@ -1,0 +1,4 @@
+interface:
+  display_name: "Make an Art Gallery"
+  short_description: "Turn public wallets into a playable local art mix"
+  default_prompt: "Use $make-art-gallery to build a private gallery from my public wallet addresses."

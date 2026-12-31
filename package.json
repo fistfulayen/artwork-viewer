@@ -1,6 +1,6 @@
 {
   "name": "@hedvigian/artwork-viewer",
-  "version": "0.2.0-rc.2",
+  "version": "0.4.0",
   "description": "Original-source digital art viewer for React, with a browser playback lab.",
   "license": "ISC",
   "type": "module",
@@ -50,8 +50,10 @@
     "build:lab": "node lab/export.mjs",
     "test:consumer": "node scripts/consumer.mjs",
     "check:lab": "tsc -p tsconfig.lab.json",
-    "format": "prettier --write src lab test examples scripts",
-    "format:check": "prettier --check src lab test examples scripts"
+    "format": "prettier --write src lab test examples scripts gallery",
+    "format:check": "prettier --check src lab test examples scripts gallery",
+    "build:gallery": "npm run build && node gallery/build.mjs",
+    "gallery": "npm run build:gallery && node site/gallery.mjs"
   },
   "peerDependencies": {
     "react": "^19.0.0",
