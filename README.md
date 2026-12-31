@@ -4,7 +4,7 @@
 
 I spent a good chunk of my career trying to get music to play on the Internet. Having apparently learned absolutely nothing from that experience, I started collecting software as art.
 
-**[Make a gallery](https://fistfulayen.github.io/artwork-viewer/gallery/)** · **[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Downloads](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.4.1) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
+**[Make a gallery](https://fistfulayen.github.io/artwork-viewer/gallery/)** · **[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Downloads](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.4.1) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose) · [Contribute a fix](https://github.com/fistfulayen/artwork-viewer/blob/main/CONTRIBUTING.md)
 
 [Hedvig and I](https://www.hedvigian.com/) live with a lot of this work. I think of some of Kim Asendorf’s pieces the way I think of a record I didn’t quite get the first time I heard it. Somewhere along the way I went from “I don’t get it” to “Can we put that one on again?”
 
