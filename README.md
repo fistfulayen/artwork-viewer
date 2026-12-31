@@ -8,6 +8,8 @@ Run the original digital artwork in a browser. Use the same React player for a s
 
 ## New in 0.2
 
+[Download 0.2.0-rc.1](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.2.0-rc.1) to try these features. The stable download above stays on 0.1 until the hardware checks are complete.
+
 [What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Change log](CHANGELOG.md)
 
 Try a work in the browser, then measure its behavior with the local harness. **Frame only** means the document loaded. Open Diagnostics to inspect the browser and download a report without the artwork address. Use **Open artwork + → Try six examples** to explore the moving canvas, still, white field, intentional startup failure, touch piece and clock.

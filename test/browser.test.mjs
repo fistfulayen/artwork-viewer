@@ -82,7 +82,7 @@ test('interactive canvas waits for a deliberate tap and releases the frame on Ne
     encodeURIComponent(`<body style="margin:0"><canvas style="width:100%;height:100%"></canvas><script>
  const canvas=document.querySelector('canvas'),g=canvas.getContext('2d');
  function fill(color){g.fillStyle=color;g.fillRect(0,0,canvas.width,canvas.height)}
- fill('navy');canvas.addEventListener('pointerdown',()=>fill('orange'));
+ fill('navy');canvas.addEventListener('pointerdown',()=>{fill('orange');canvas.dataset.tapped='true'});
  </script></body>`);
   const item = { type: 'generative', title: 'Tap to change', source };
   const report = await audit([item], { mobile: true, dpr: 1, settle: 900, interval: 350, deadline: 17000 });
@@ -102,6 +102,10 @@ test('interactive canvas waits for a deliberate tap and releases the frame on Ne
     const pixel = () => canvas.evaluate((c) => Array.from(c.getContext('2d').getImageData(0, 0, 1, 1).data));
     assert.deepEqual(await pixel(), [0, 0, 128, 255]);
     await canvas.tap();
+    // A mobile tap can return before the child frame dispatches pointerdown.
+    await page.frameLocator('iframe[title="Tap to change"]').locator('canvas[data-tapped]').waitFor({
+      timeout: 3000,
+    });
     assert.deepEqual(await pixel(), [255, 165, 0, 255]);
     await page.getByRole('button', { name: 'Next', exact: true }).tap();
     await page.locator('.stage[data-status="image-loaded"] img').waitFor();
