@@ -238,6 +238,14 @@ function Attempt({
     }
   }, [uri, onTerminalError]);
 
+  const posterReported = useRef(false);
+  function posterReady() {
+    poster.ready();
+    if (posterReported.current || readyReported.current) return;
+    posterReported.current = true;
+    onEvidence?.('poster-loaded');
+  }
+
   function ready(signal: Evidence) {
     original.ready();
     if (readyReported.current) return;
@@ -246,20 +254,40 @@ function Attempt({
     onReady?.();
   }
 
+  // Inline host callbacks can change without restarting the frame protocol.
+  const signalReady = useRef(ready);
+  useEffect(() => {
+    signalReady.current = ready;
+  });
+
   useEffect(() => {
     // Server-rendered resources can finish before React subscribes.
-    const element = image.current;
-    if (element?.complete) {
-      if (element.naturalWidth) ready('image-loaded');
-      else original.advance();
+    let active = true;
+    function recover(node: typeof image, success: () => void, failure: () => void) {
+      const element = node.current;
+      if (!element?.complete) return;
+      if (element.naturalWidth) {
+        success();
+        return;
+      }
+      // A valid SVG may have no intrinsic width.
+      element.decode().then(
+        () => {
+          if (active && node.current === element) success();
+        },
+        () => {
+          if (active && node.current === element) failure();
+        },
+      );
     }
+    recover(image, () => signalReady.current('image-loaded'), original.advance);
     const movie = video.current;
     if (movie?.error) original.advance();
     else if (movie && movie.readyState >= movie.HAVE_CURRENT_DATA) ready('video-loaded');
-    if (preview.current?.complete) {
-      if (preview.current.naturalWidth) poster.ready();
-      else poster.advance();
-    }
+    recover(preview, posterReady, poster.advance);
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -268,13 +296,13 @@ function Attempt({
     if (!frame) return;
     const receive = (event: MessageEvent) => {
       if (event.origin !== 'null' || event.source !== frame || event.data?.type !== handshake.ready) return;
-      ready('frame-signalled');
+      signalReady.current('frame-signalled');
     };
     window.addEventListener('message', receive);
     // Also request after subscription in case a cached document already loaded.
     frame.postMessage({ type: handshake.request }, '*');
     return () => window.removeEventListener('message', receive);
-  }, [uri, loaded, canMountFrame, handshake?.ready, handshake?.request, onReady, onEvidence]);
+  }, [uri, loaded, canMountFrame, handshake?.ready, handshake?.request]);
 
   useEffect(() => {
     const element = video.current;
@@ -364,10 +392,7 @@ function Attempt({
             aria-hidden="true"
             referrerPolicy="no-referrer"
             className={'av-fill av-absolute ' + fitClass}
-            onLoad={() => {
-              poster.ready();
-              if (!loaded) onEvidence?.('poster-loaded');
-            }}
+            onLoad={posterReady}
             onError={poster.advance}
           />
         )}

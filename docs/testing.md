@@ -2,6 +2,10 @@
 
 In a checkout run `npm ci`, `npx playwright install chromium` and `npm run build`. The interactive lab and CLI use the same React player. The standalone page can observe its own lifecycle and browser capabilities. The CLI has the additional browser instrumentation needed to sample isolated frames.
 
+## Verify an installed package
+
+Use `npm run test:consumer` for Chromium. Install WebKit and Firefox with Playwright, then run `npm run test:consumer -- webkit` and `npm run test:consumer -- firefox`. Each command installs the tarball in a fresh React project and tests delayed hydration, frame readiness and a video load failure. The browser uses a synthetic HTTPS origin with only local fixtures.
+
 ## Try it offline
 
 ```sh

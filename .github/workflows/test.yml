@@ -23,9 +23,11 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps chromium webkit firefox
       - run: npm test
       - run: node lab/audit.mjs --mobile --webkit --cycles 2
       - run: npm run test:consumer
+      - run: npm run test:consumer -- webkit
+      - run: npm run test:consumer -- firefox
       - run: npm run build:lab
       - run: npm pack --dry-run
