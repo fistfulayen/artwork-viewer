@@ -63,13 +63,16 @@ test('a time-limited sample explains where it stopped and preserves the queue bo
     phases: ['sequence'],
     mobile: true,
     dpr: 1,
-    settle: 7000,
-    deadline: 4000,
+    settle: 300,
+    interval: 300,
+    deadline: 3000,
+    allowGestures: true,
+    profile: { items: { 0: { mode: 'interactive', gesture: { type: 'tap', targetId: 'missing' } } } },
   });
   assert.equal(report.dpr, 1);
   assert.equal(report.rows[0].result, 'failed');
   assert(report.rows[0].issues.includes('deadline'));
-  assert.equal(report.rows[0].interruptedAt, 'inspect');
+  assert.equal(report.rows[0].interruptedAt, 'gesture');
   assert.equal(report.rows[1].result, 'not-run');
   assert.deepEqual(report.repeatedMotion, []);
 });
@@ -195,6 +198,8 @@ test('a poster never qualifies as the original or stops its deadline', async () 
     await page.evaluate(() => show('stall', 'allow'));
     await page.waitForFunction(() => signals.includes('failed'));
     assert.deepEqual(await page.evaluate(() => signals), ['poster-loaded', 'failed']);
+    assert(await page.getByRole('button', { name: 'Retry original' }).isVisible());
+    assert.equal(await page.locator('img').count(), 0);
   } finally {
     await browser.close();
   }

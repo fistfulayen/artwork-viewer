@@ -8,6 +8,7 @@
 - Use the independent device probe for WebGPU evidence. Ignore ordinary console chatter and sample slow works at 61-second intervals.
 - Check the report destination before browser launch. Invalid profiles and browser startup failures leave no empty report.
 - Sample the full artwork rectangle. Report `motion-across-interval` and `interaction-untested` without inferring continuous motion or a required gesture.
+- Retain earlier measurements on session failure and reject impossible timing plans. Keep arrow keys active after clicking Next. Replace an exhausted original and its temporary poster with a visible retry action.
 - Include the six-work profile, typed observation fields, CLI help and private audit summaries.
 - Preserve measurements when the closing GPU probe fails and explain which check failed.
 

@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { audit } from '../lab/runner.mjs';
 import { observationPlans } from '../lab/profiles.mjs';
-import { evidence } from '../lab/observations.mjs';
+import { evidence } from '../lab/report.mjs';
 import { graphicsEvidence } from '../lab/metal.mjs';
 import { samples } from '../lab/demo.mjs';
 
 test('plans constrain duration, counts, targets and consent', () => {
   const audio = { mode: 'audio', gesture: { type: 'click', targetId: 'play' } };
   for (const options of [
+    { interval: 61000 },
+    { settle: 400, interval: 300, deadline: 1000 },
     { cycles: 11 },
     { cycles: 0 },
     { profile: { items: { 1: audio } } },

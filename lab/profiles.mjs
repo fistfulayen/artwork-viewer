@@ -59,7 +59,13 @@ export function observationPlans(count, options = {}) {
     const override = parse(items[i]),
       mode = override.mode ?? defaults.mode ?? 'standard';
     const plan = { ...presets.standard, ...presets[mode], ...global, ...defaults, ...override, mode };
-    check((plan.samples - 1) * plan.interval + plan.settle <= 600000);
+    const minimum = plan.settle + (plan.samples - 1) * plan.interval;
+    if (minimum >= plan.deadline)
+      throw new SetupError(
+        'Invalid audit settings. Deadline must exceed settle time plus all sampling intervals for item ' +
+          (i + 1) +
+          '.',
+      );
     if (plan.gesture) {
       check(['interactive', 'audio'].includes(mode) && options.allowGestures === true);
       check(mode !== 'audio' || options.allowAudio === true);

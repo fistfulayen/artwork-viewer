@@ -327,7 +327,7 @@ function Attempt({
   }
 
   function renderMedia() {
-    if (!uri && !(showPoster && poster.loaded)) {
+    if (!uri) {
       return (
         <ViewerError
           identity={identity}

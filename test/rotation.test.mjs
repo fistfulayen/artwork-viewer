@@ -59,3 +59,27 @@ test('desktop left-edge motion survives a startup error on wraparound', async ()
   assert(report.rows.filter((r) => r.index === 0).every((r) => r.issues.includes('runtime-error')));
   assert(!report.transitions.some((t) => t.attribution === 'ambiguous' && t.from === 1));
 });
+
+test('loss of the browser retains completed evidence and accounts for every slot', async (t) => {
+  const { chromium } = await import('playwright');
+  const launch = chromium.launch.bind(chromium);
+  let browser;
+  t.mock.method(chromium, 'launch', async (options) => {
+    browser = await launch(options);
+    return browser;
+  });
+  const report = await audit([samples.items[1], edge], {
+    settle: 300,
+    cycles: 2,
+    onResult(row) {
+      if (row.result === 'image-loaded') void browser.close();
+    },
+  });
+  assert.equal(report.failure, 'session-error');
+  assert.equal(report.rows.length, 6);
+  assert.equal(report.rows[0].result, 'image-loaded');
+  assert(
+    report.rows.slice(1).every((row) => row.result === 'not-run' && row.issues.includes('session-error')),
+  );
+  assert.deepEqual(report.repeatedMotion, []);
+});

@@ -118,25 +118,32 @@ async function playQueue(queue, env) {
     // Late browser events cannot rewrite a result after it leaves this session.
     publish(structuredClone(row));
     if (expired || row.issues.includes('transport-stuck')) {
-      for (const { phase, index, cycle } of queue.slice(slot + 1)) {
-        publish({
-          phase,
-          index,
-          cycle,
-          result: 'not-run',
-          evidence: 'not-run',
-          issues: ['sequence-interrupted'],
-        });
-      }
+      skip(queue.slice(slot + 1), publish, 'sequence-interrupted');
       return;
     }
   }
 }
 
+function skip(queue, publish, reason) {
+  for (const { phase, index, cycle } of queue)
+    publish({ phase, index, cycle, result: 'not-run', evidence: 'not-run', issues: [reason] });
+}
+
+// Keep infrastructure errors separate from failures of individual artworks.
+// Once a context cannot start, retain the previous measurements and account
+// for the rest of the requested slots without launching more contexts.
 async function session(run, tracks, queue) {
-  const ctx = await run.browser.newContext(contextOptions(run));
+  if (run.interrupted) return skip(queue, run.publish, 'session-error');
+  let ctx, controls;
   try {
-    const controls = await setup(ctx, run);
+    ctx = await run.browser.newContext(contextOptions(run));
+    controls = await setup(ctx, run);
+  } catch {
+    await ctx?.close().catch(() => {});
+    run.interrupted = true;
+    return skip(queue, run.publish, 'session-error');
+  }
+  try {
     await playQueue(queue, {
       ...controls,
       tracks,
@@ -202,6 +209,7 @@ export async function audit(tracks, options = {}) {
       throw new SetupError('Could not verify accelerated hardware.');
     const run = {
       browser,
+      interrupted: false,
       viewport,
       mobile,
       dpr,
@@ -229,9 +237,10 @@ export async function audit(tracks, options = {}) {
       }
       await session(run, tracks, queue);
     }
-    const { graphics, failure } = await finishGraphics(start, hardware, () =>
+    const { graphics, failure: graphicsFailure } = await finishGraphics(start, hardware, () =>
       inspectGraphics(browser, engine, requireMetal),
     );
+    const failure = run.interrupted || !browser.isConnected() ? 'session-error' : graphicsFailure;
     return {
       schema: 2,
       ...(failure ? { failure } : {}),
@@ -252,6 +261,6 @@ export async function audit(tracks, options = {}) {
       repeatedMotion: failure ? [] : repeatedMotion(rows, plans, cycles, transitions, graphics),
     };
   } finally {
-    await browser.close();
+    await browser.close().catch(() => {});
   }
 }

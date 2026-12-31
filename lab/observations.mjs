@@ -23,8 +23,6 @@ export function note(issue, row) {
   if (row && !row.issues.includes(issue)) row.issues.push(issue);
 }
 
-export { evidence } from './report.mjs';
-
 // Playwright errors have a script location but can arrive after a frame
 // is gone. Requests keep their frame owner. A boundary without a unique
 // source is reported separately, never charged to the next work by default.

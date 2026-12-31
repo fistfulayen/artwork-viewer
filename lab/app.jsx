@@ -44,7 +44,7 @@ function Lab() {
   const step = (n) => move((position + n + tracks.length) % tracks.length);
   useEffect(() => {
     const shortcut = (e) => {
-      if (e.target.closest('input,select,button,textarea') || opening || diagnosing) return;
+      if (e.target.closest('input,select,textarea') || opening || diagnosing) return;
       if (e.key === 'ArrowRight') step(1);
       if (e.key === 'ArrowLeft') step(-1);
     };

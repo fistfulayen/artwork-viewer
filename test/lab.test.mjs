@@ -52,6 +52,10 @@ test('public lab excludes automation globals and plays both originals', async ()
     await page.setContent(await shell());
     await page.frameLocator('iframe').locator('canvas').waitFor();
     assert(await page.evaluate(() => !('loadPlaylist' in window || 'resolveArtworkUrl' in window)));
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.locator('.stage[data-status="image-loaded"] img').waitFor();
+    await page.keyboard.press('ArrowLeft');
+    await page.frameLocator('iframe').locator('canvas').waitFor();
     await page.keyboard.press('ArrowRight');
     await page.locator('.stage[data-status="image-loaded"] img').waitFor();
     await page.keyboard.press('ArrowLeft');

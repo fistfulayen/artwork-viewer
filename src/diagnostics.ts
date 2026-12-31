@@ -76,7 +76,7 @@ export interface PlaybackReport {
   durationMs: number;
   cycles: number;
   /** A failed closing probe invalidates a hardware run while preserving its evidence. */
-  failure?: 'hardware-verification-failed';
+  failure?: 'hardware-verification-failed' | 'session-error';
   metal?: { start: GraphicsCapabilities; end: GraphicsCapabilities };
   graphics: { start: GraphicsCapabilities; end: GraphicsCapabilities; stableHardware: boolean };
   transitions: {

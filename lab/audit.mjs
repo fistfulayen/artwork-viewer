@@ -122,6 +122,10 @@ async function main() {
   const json = JSON.stringify(report, null, 2) + '\n';
   if (values.report !== undefined) await saveReport(values.report, json);
   else process.stdout.write(json);
+  if (report.failure === 'session-error')
+    throw new SetupError(
+      'Browser session interrupted. Completed measurements retained. Remaining slots marked not-run.',
+    );
   if (report.failure)
     throw new SetupError('Could not verify stable hardware. Measurements retained, hardware pass withheld.');
   const unresolved =
