@@ -1,18 +1,39 @@
 # Make a gallery from a wallet
 
-[Play the sampler](https://fistfulayen.github.io/artwork-viewer/gallery/) to try the controls. Open **Make one from your wallet**, copy the prompt, add public addresses and send it to a coding agent with Node.js. The hosted sampler and the online `--demo` build use six four-work playlists drawn from the [public Hedvigian shows](https://www.hedvigian.com/). The opening set brings together Kim Asendorf, Andreas Gysin, Harm van den Dorpel and Kazuhiro Tanimoto. Pick a set to play its first work on the sleeve, press **Play 4** for a full-size queue, or choose **Download this playlist** below its last track. Try opening the JSON in [Playback Lab](https://fistfulayen.github.io/artwork-viewer/) under **Open artwork +**. The gallery keeps hearts across playlists and counts a shared edition once.
+[Play the sampler](https://fistfulayen.github.io/artwork-viewer/gallery/) to try the controls. Open **Make one from your wallet**, copy the prompt, add public addresses and send it to a coding agent with Node.js. The hosted sampler and the current source build of `--demo` draw from [public Hedvigian shows](https://www.hedvigian.com/). Press **Play 8** or choose a track. The heart remembers a shared edition once, in the order you picked it.
 
-Each [public pick](../gallery/picks.json) names a show, contract and token ID. The build rechecks public membership, identity and the SHA-256 of the original source. For the ten selected Art Blocks editions it also verifies and bundles the exact generator HTML, including the edition data. This avoids hitting the generator on each turn of the queue. Some programs still need remote libraries. The artwork and its dependencies remain the property of their respective creators. A gallery file is not an offline archive or a license to redistribute artwork.
+## How to watch the four mixes
+
+There are three ways the player opens a work. It decodes an image, plays a video, or runs a web document in a sandbox. What happens after that is the interesting part. Try these transitions with the volume low.
+
+| Mix | What to try | What the viewer has to get right |
+| --- | --- | --- |
+| [On Rotation](https://fistfulayen.github.io/artwork-viewer/gallery/#on-rotation) | Go from the portrait of Sir Mix-A-Lot to greweb’s *Plottable Pipes #36*, then to Mika Tajima’s *Archive of Feelings #39*. | Fit the entire photograph, keep the exact [fxhash parameters](https://objkt.com/collections/fxhash/projects/29237) and start the widescreen video. Pause and resume it. |
+| [After Hours](https://fistfulayen.github.io/artwork-viewer/gallery/#after-hours) | Compare Mark Webster’s [*Cosmic Poems*](https://objkt.com/collections/fxhash/projects/29320) with Andreas Gysin’s *ERTDFGCVB*. Focus *CENTURY* and try the 1 and 2 keys. | A finished typographic drawing can stay still. The next work is a video. A keyboard event inside the last program belongs to the artwork. |
+| [Sound Check](https://fistfulayen.github.io/artwork-viewer/gallery/#sound-check) | Go from Glen E. Friedman’s photo of Black Flag to [*Umoja*](https://objkt.com/collections/fxhash/projects/29636). Give the crowd time to fill in. Follow greweb’s video loop with *Atlas*. | Separate a slow drawing from a recording. Unload the previous player when the next work starts. A GPU-heavy work may need longer on software graphics. |
+| [At Home](https://fistfulayen.github.io/artwork-viewer/gallery/#at-home) | Go from *Quantizer* to the piano portrait and back. Try touch in *Pixel Deck*. Compare Zancan’s *Aux Arbres* with [*720 Minutes*](https://opensea.io/collection/720-minutes-by-alexis-andre). | A networked work can change between visits. A fixed drawing and a clock need different observation windows. Preserve edition identity in all three. |
+
+The labels describe what to try. A frame loading says nothing about whether it drew. Some pieces depend on a GPU, a network service or a user gesture. *Memories of Digital Data* starts its noise generator on a press. Check sound separately and make sure it stops when you leave. For photographic sequences, embedded recordings, hardware requirements and longer tests, see the [playback field notes](110-artworks.md) and [testing guide](testing.md).
+
+Choose **Download this playlist** below the last track. Open the JSON in [Playback Lab](https://fistfulayen.github.io/artwork-viewer/) under **Open artwork +**. Compare a cold start with returning via Next and Previous. Include the previous work in any [playback report](https://github.com/fistfulayen/artwork-viewer/issues/new/choose).
+
+### How the sample is built
+
+Each [pick](../gallery/picks.json) names a public show, chain, contract, string token ID, expected medium and display label. The build rechecks public membership, identity and the SHA-256 of the source string. For entries with a document hash it also verifies and bundles the exact Art Blocks HTML, including the edition data. This avoids hitting the generator on each turn of the queue. Remote media and libraries still need a network connection. The artists retain their rights.
+
+These fxhash samples use the original On-Chain File System URLs with the complete query intact. Other works may need an IPFS directory and a gateway that allows embedding and WebAssembly. A relay that only permits its own site to frame a document cannot serve that document to an unrelated gallery.
 
 ## One file, no server
 
-Download [gallery.mjs](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.1/gallery.mjs) and compare its SHA-256 digest with [SHA256SUMS](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.1/SHA256SUMS). Use Node 22.12 or newer. From source, run `npm ci --ignore-scripts` and `npm run build:gallery` and substitute `site/gallery.mjs` below.
+For the current mixes, run `npm ci --ignore-scripts` and `npm run build:gallery` from the repository with Node 22.12 or newer. Use the commands below from the repository root.
+
+For the earlier 0.4.1 playlists, download [gallery.mjs](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.1/gallery.mjs) and compare its SHA-256 digest with [SHA256SUMS](https://github.com/fistfulayen/artwork-viewer/releases/download/v0.4.1/SHA256SUMS).
 
 ```sh
-node gallery.mjs --demo --out sampler.html
-node gallery.mjs --wallet "$ETH_ADDRESS" --wallet "$TEZ_ADDRESS" --title "After Hours" --out after-hours.html
-node gallery.mjs --wallet "base:$BASE_ADDRESS" --out base.html
-node gallery.mjs --playlist my-mix.json --title "Sunday Morning" --out sunday.html
+node site/gallery.mjs --demo --out sampler.html
+node site/gallery.mjs --wallet "$ETH_ADDRESS" --wallet "$TEZ_ADDRESS" --title "After Hours" --out after-hours.html
+node site/gallery.mjs --wallet "base:$BASE_ADDRESS" --out base.html
+node site/gallery.mjs --playlist my-mix.json --title "Sunday Morning" --out sunday.html
 ```
 
 Replace the address variables with public addresses or set them locally. Choose fresh paths outside your repository. Outputs never overwrite a previous gallery. Each command makes a separate collection. Repeat `--wallet` to combine accounts, including the same address on different chains.

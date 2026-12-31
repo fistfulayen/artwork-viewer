@@ -480,3 +480,12 @@ button.play-cover:not(:disabled):hover {
     min-width: 36px;
   }
 }
+
+.medium {
+  max-width: 24%;
+  text-align: right;
+  font-size: 11px;
+  line-height: 1.4;
+  color: inherit;
+  opacity: 0.8;
+}
