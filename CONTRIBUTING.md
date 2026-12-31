@@ -9,6 +9,20 @@ Describe the intended work, the first observable failure, browser version, OS, p
 
 Contributions must be yours to share under the ISC license.
 
+## Find the right layer
+
+| Change | Entry point | Focused test |
+| --- | --- | --- |
+| Edition URL or playlist parsing | `src/source.ts`, `src/playlist.ts` | `test/source.test.mjs` |
+| Loading, retry and frame messages | `src/viewer.tsx` | `test/browser.test.mjs` |
+| Which work owns a failure | `lab/observations.mjs`, `lab/network.mjs` | `test/rotation.test.mjs` |
+| Gestures, sampling and device checks | `lab/inspect.mjs`, `lab/sampling.mjs`, `lab/metal.mjs` | `test/profiles.test.mjs`, `test/metal.test.mjs` |
+| Evidence and reports | `lab/report.mjs`, `src/diagnostics.ts` | `test/report.test.mjs`, `test/cli.test.mjs` |
+
+After `npm run build`, run a focused test with `node --test test/source.test.mjs`. Before opening a PR run `npm run format:check`, `npm run check:lab` and `npm test`. Use `npm run format` to apply the shared style. See [the testing guide](docs/testing.md) for all three consumer browsers.
+
+The standalone policy and content-kind helpers also serve host applications that manage their own media and fallback routes. Preserve those imports when changing the built-in player.
+
 ## Releasing a candidate
 
 Run `npm run test:consumer` in the checkout to install the packed archive in a temporary project. Use the current package version for the tag, source ZIP, skill ZIP, React tarball and offline HTML. Build from the same commit, verify checksums, and verify the hosted demo against that build. Keep physical-device results separate from CI. Record unsupported hardware and any missing release checks. Keep release candidates marked as prereleases until verified.

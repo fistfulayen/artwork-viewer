@@ -28,7 +28,7 @@ export function isSafeIpfsPath(path: readonly string[]): boolean {
 
   let pathBytes = 0;
   for (const segment of path) {
-    // Route params are normally decoded once by Next. Decode once more only for
+    // Route params may have been decoded once. Decode once more only for
     // validation so double-encoded traversal and delimiters cannot sneak into
     // an upstream URL when the segment is encoded again below.
     const decodedAgain = decodePathSegment(segment);
@@ -47,7 +47,7 @@ export function isSafeIpfsPath(path: readonly string[]): boolean {
   return true;
 }
 
-function parsedPath(rawPath: string | undefined): string[] | null {
+export function parseGatewayPath(rawPath: string | undefined): string[] | null {
   if (!rawPath) return [];
 
   const path: string[] = [];
@@ -104,7 +104,7 @@ export function parseIpfsRenderSource(uri: string): IpfsRenderSource | null {
   }
 
   if (!cid || !isValidIpfsCid(cid)) return null;
-  const path = parsedPath(rawPath);
+  const path = parseGatewayPath(rawPath);
   if (!path) return null;
 
   return { cid, path, search, hash };

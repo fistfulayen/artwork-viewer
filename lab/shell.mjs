@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-export async function shell() {
+export async function shell({ automation = false } = {}) {
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL('./app.jsx', import.meta.url))],
     bundle: true,
@@ -10,7 +10,7 @@ export async function shell() {
     minify: true,
     jsx: 'automatic',
     format: 'iife',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { __AUTOMATION__: String(automation), 'process.env.NODE_ENV': '"production"' },
   });
   const style = await Promise.all(
     ['../src/viewer.css', './lab.css'].map((p) => readFile(new URL(p, import.meta.url), 'utf8')),

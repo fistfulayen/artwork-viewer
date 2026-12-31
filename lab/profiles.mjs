@@ -1,13 +1,14 @@
+import { SetupError } from './errors.mjs';
 const presets = {
   standard: { settle: 2300, interval: 1800, deadline: 35000, samples: 3 },
-  slow: { settle: 6000, interval: 35000, deadline: 145000 },
+  slow: { settle: 6000, interval: 61000, deadline: 165000 },
   interactive: {},
   audio: {},
   gpu: { settle: 6000, interval: 4000, deadline: 80000 },
   sequence: { settle: 10000, deadline: 180000 },
 };
 function check(ok) {
-  if (!ok) throw Error('Invalid audit settings. Check the profile, timing and gesture permissions.');
+  if (!ok) throw new SetupError('Invalid audit settings. Check the profile, timing and gesture permissions.');
 }
 const object = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 export function observationPlans(count, options = {}) {
@@ -58,7 +59,13 @@ export function observationPlans(count, options = {}) {
     const override = parse(items[i]),
       mode = override.mode ?? defaults.mode ?? 'standard';
     const plan = { ...presets.standard, ...presets[mode], ...global, ...defaults, ...override, mode };
-    check((plan.samples - 1) * plan.interval + plan.settle <= 600000);
+    const minimum = plan.settle + (plan.samples - 1) * plan.interval;
+    if (minimum >= plan.deadline)
+      throw new SetupError(
+        'Invalid audit settings. Deadline must exceed settle time plus all sampling intervals for index ' +
+          i +
+          '.',
+      );
     if (plan.gesture) {
       check(['interactive', 'audio'].includes(mode) && options.allowGestures === true);
       check(mode !== 'audio' || options.allowAudio === true);

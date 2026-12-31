@@ -1,7 +1,33 @@
+/** @type {[RegExp, string][]} */
+const errorCategories = [
+  [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
+  [/requestAdapter|GPUAdapter/i, 'adapter'],
+  [/requestDevice|GPUDevice/i, 'device'],
+  [/shader|pipeline/i, 'shader'],
+  [/storage|opaque origin|sandbox/i, 'sandbox'],
+  [/context.*lost/i, 'context-lost'],
+  [/memory|allocation/i, 'memory'],
+  [/fetch|network/i, 'network'],
+  [/audio|worklet/i, 'audio'],
+];
+
+/** @type {[RegExp, string][]} */
+const consoleIssues = [
+  [/context lost|CONTEXT_LOST_WEBGL/i, 'context-lost'],
+  [/shader.*(fail|error)|no valid shader program|failed to compile/i, 'shader-error'],
+  [/refused to (frame|display)|frame-ancestors|x-frame-options/i, 'framing-denied'],
+  [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
+];
+
+export function note(issue, row) {
+  if (row && !row.issues.includes(issue)) row.issues.push(issue);
+}
+
 // Playwright errors have a script location but can arrive after a frame
-// is gone. Requests keep their frame owner. A boundary without a unique
-// source is reported separately, never charged to the next work by default.
-export function observe(page, ctx, transitions, note) {
+// is gone. Requests keep their frame owner. During handoff, report ambiguous
+// events separately. Once begin() runs, an unlocated event goes to the active
+// work, even if the previous frame actually produced it.
+export function observe(page, transitions) {
   const owners = new WeakMap(),
     sources = new Map(),
     roots = new WeakMap();
@@ -40,7 +66,9 @@ export function observe(page, ctx, transitions, note) {
       if (entered && !retiring && (!candidates || candidates.has(incoming))) row = incoming;
       if (retiring && !entered && (!candidates || candidates.has(leaving))) row = leaving;
     }
-    if ((leaving && (!row || row !== incoming)) || (row && row !== active) || !active) {
+    const unresolvedTransition = leaving && (!row || row !== incoming);
+    const lateEvent = row && row !== active;
+    if (!active || unresolvedTransition || lateEvent) {
       if (transitions.length < 1000)
         transitions.push({
           issue: code,
@@ -55,21 +83,10 @@ export function observe(page, ctx, transitions, note) {
     if (detail && active.diagnostics.length < 8)
       active.diagnostics.push({ ...detail, line: location.line, column: location.column });
   }
-  ctx.on('weberror', (e) => {
+  page.context().on('weberror', (e) => {
     if (e.page() !== page) return;
     const msg = e.error().message || '';
-    const category =
-      [
-        [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
-        [/requestAdapter|GPUAdapter/i, 'adapter'],
-        [/requestDevice|GPUDevice/i, 'device'],
-        [/shader|pipeline/i, 'shader'],
-        [/storage|opaque origin|sandbox/i, 'sandbox'],
-        [/context.*lost/i, 'context-lost'],
-        [/memory|allocation/i, 'memory'],
-        [/fetch|network/i, 'network'],
-        [/audio|worklet/i, 'audio'],
-      ].find(([re]) => re.test(msg))?.[1] || 'other';
+    const category = errorCategories.find(([re]) => re.test(msg))?.[1] || 'other';
     const name = [
       'TypeError',
       'RangeError',
@@ -85,15 +102,18 @@ export function observe(page, ctx, transitions, note) {
   });
   page.on('console', (message) => {
     const text = message.text();
-    for (const [re, code] of [
-      [/context lost|CONTEXT_LOST_WEBGL/i, 'context-lost'],
-      [/shader.*(fail|error)|no valid shader program|failed to compile/i, 'shader-error'],
-      [/refused to (frame|display)|frame-ancestors|x-frame-options/i, 'framing-denied'],
-      [/webgpu.*(unavailable|not available|not supported)/i, 'webgpu-unavailable'],
-    ])
-      if (re.test(text)) issue(code, message.location());
+    if (message.type() === 'debug' && text === 'CONTEXT_LOST_WEBGL') {
+      issue('context-lost', message.location());
+      return;
+    }
+    if (!['warning', 'error'].includes(message.type())) return;
+    for (const [re, code] of consoleIssues) if (re.test(text)) issue(code, message.location());
   });
+  page.on('crash', () => note('crash', active));
   return {
+    get active() {
+      return active;
+    },
     request(req) {
       let frame;
       try {
@@ -114,23 +134,4 @@ export function observe(page, ctx, transitions, note) {
       incoming = active = next;
     },
   };
-}
-
-export function evidence(row) {
-  if (row.result === 'not-run') return 'not-run';
-  if (
-    row.issues.includes('webgpu-unavailable') ||
-    row.diagnostics?.some((x) => x.category === 'webgpu-unavailable')
-  )
-    return 'hardware-requirement';
-  if (row.result === 'failed') return 'failure';
-  if (row.issues.length) return 'inconclusive';
-  if (row.numberedImages) return 'inspect-sequence';
-  if (row.recorded) return 'recorded-media-hint';
-  if (row.type === 'image') return 'image-loaded';
-  if (row.result === 'motion-observed')
-    return row.observedMs >= 30000 ? 'sustained-motion-observed' : 'motion-observed';
-  if (['interactive', 'audio'].includes(row.profile) && !row.gesture) return 'interaction-required';
-  if (row.surface && row.nonuniform) return 'rendered-surface';
-  return 'inconclusive';
 }

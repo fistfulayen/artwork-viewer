@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { audit } from '../lab/runner.mjs';
 import { observationPlans } from '../lab/profiles.mjs';
-import { evidence } from '../lab/observations.mjs';
+import { evidence } from '../lab/report.mjs';
 import { graphicsEvidence } from '../lab/metal.mjs';
 import { samples } from '../lab/demo.mjs';
 
 test('plans constrain duration, counts, targets and consent', () => {
   const audio = { mode: 'audio', gesture: { type: 'click', targetId: 'play' } };
   for (const options of [
+    { interval: 61000 },
+    { settle: 400, interval: 300, deadline: 1000 },
     { cycles: 11 },
     { cycles: 0 },
     { profile: { items: { 1: audio } } },
@@ -22,10 +24,10 @@ test('plans constrain duration, counts, targets and consent', () => {
     },
   ])
     assert.throws(() => observationPlans(1, options));
-  assert.equal(observationPlans(2, { profile: { items: { 1: { mode: 'slow' } } } })[1].interval, 35000);
+  assert.equal(observationPlans(2, { profile: { items: { 1: { mode: 'slow' } } } })[1].interval, 61000);
   assert.equal(
     evidence({ result: 'motion-observed', issues: [], observedMs: 70000 }),
-    'sustained-motion-observed',
+    'motion-across-interval',
   );
   assert.equal(
     graphicsEvidence(
@@ -45,7 +47,9 @@ test('failed transitions, context loss and WebGPU setup have separate evidence',
     [
       doc("document.querySelector('canvas').dispatchEvent(new Event('webglcontextlost'))"),
       doc("throw new TypeError('GPUDevice requestDevice private-string')"),
-      doc("document.querySelector('canvas').getContext('2d').fillRect(0,0,50,30)"),
+      doc(
+        "console.log('shader compiled without error');document.querySelector('canvas').getContext('2d').fillRect(0,0,50,30)",
+      ),
       samples.items[2],
     ],
     { phases: ['cold'], settle: 450, interval: 250 },
@@ -80,7 +84,7 @@ test('explicit gestures start a moving canvas and exercise silent audio activati
       },
     },
   });
-  assert.equal(r.rows[0].evidence, 'interaction-required');
+  assert.equal(r.rows[0].evidence, 'interaction-untested');
   assert.equal(r.rows[1].result, 'motion-observed');
   assert.equal(r.rows[2].gesture, 'click');
   assert.equal(r.rows[2].result, 'motion-observed');

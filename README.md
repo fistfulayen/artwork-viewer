@@ -2,35 +2,43 @@
 
 Run the original digital artwork in a browser. Use the same React player for a single edition, a gallery wall and a repeatable playback test. [Why we built this](docs/design.md) · [Contributing](CONTRIBUTING.md) · [Agent skill](skills/inspect-digital-art/SKILL.md)
 
-**[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Download the lab, React package or skill](https://github.com/fistfulayen/artwork-viewer/releases/latest) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
+**[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Download the lab, React package or skill](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.2.0-rc.2) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
 
 [![Playback Lab showing the included moving canvas example](docs/playback-lab.png)](https://fistfulayen.github.io/artwork-viewer/)
 
-## New in 0.2
+## Start here
 
-[Download 0.2.0-rc.1](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.2.0-rc.1) to try these features. The stable download above stays on 0.1 until the hardware checks are complete.
+| I want to… | First step |
+| --- | --- |
+| See a work in a browser | [Open Playback Lab](https://fistfulayen.github.io/artwork-viewer/) and choose **Open artwork +**. |
+| Find out why a piece stops after Next | Run the [offline check](#first-audit) and compare cold loads with two rotations. |
+| Embed the player | [Use the React component](#use-from-react). React and React DOM are its only runtime dependencies. |
+| Contribute a case | [Reduce it to a synthetic example](CONTRIBUTING.md) and add a failing test. |
 
-[What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Change log](CHANGELOG.md)
+**This checkout targets 0.2.0-rc.2.** Use the versioned download above for a matching viewer, offline demo and skill. The hosted demo tracks the latest preview. The CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
 
-Try a work in the browser, then measure its behavior with the local harness. **Frame only** means the document loaded. Open Diagnostics to inspect the browser and download a report without the artwork address. Use **Open artwork + → Try six examples** to explore the moving canvas, still, white field, intentional startup failure, touch piece and clock.
+[What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Changes since RC1](CHANGELOG.md)
 
-## Play something
+## First audit
 
-Open the demo and use Next to switch from Phase drift to Eccentric circles. The downloadable Playback-Lab.html also works locally. The two examples need no connection. Remote artworks still need their own hosts. For private material use a local, isolated copy.
-
-## Develop locally
-
-Use Node 22.12+ with npm in the standalone checkout.
+From the repository root, with Node 22.12 or later and npm installed, run the following. The two artworks are bundled. The audit runs offline by default.
 
 ```sh
 npm ci
 npx playwright install chromium
-npm test
-npm run build:lab
-npm start
+npm run build
+node lab/audit.mjs --mobile --cycles 2 --summary --report local-check.json
 ```
 
-The standalone HTML file is written to site/index.html. Open http://127.0.0.1:4173 for the development server. Two original, self-contained pieces demonstrate a running canvas and a still. Try the arrows, Restart and fullscreen. **Open artwork** accepts a direct source or a local JSON file. The interactive page runs in your browser and allows the artwork to make network requests. Use a disposable, unprivileged browser for unfamiliar work.
+Expect six observations. Index 0 is **Phase drift**, a moving canvas. Index 1 is **Eccentric circles**, an original still. Both should load cold and survive two rotations. The last line should read `Repeated motion observed at indices: 0`. Keep the JSON private and choose a new report name on the next run.
+
+For a visual check, run `npm start` and open [the local lab](http://127.0.0.1:4173). Navigate with the arrows or use **Open artwork + → Try six examples**. One deliberately throws at startup. The browser may still report **Frame only** because the document loaded. The [six-work tutorial](docs/testing.md#try-it-offline) shows how the CLI catches the error.
+
+Run `npm run build:lab` for a single HTML file at `site/index.html`. The interactive lab allows the artwork to make network requests, including when opened from disk. For unfamiliar material use a disposable browser with [independent network isolation](docs/design.md#trust-boundaries).
+
+## Bring your own work
+
+Use a direct source for the exact edition. The example uses a reserved host.
 
 ```json
 {
@@ -52,11 +60,14 @@ Replace the reserved example URL with a verified direct render. A single item al
 ## Test a playlist
 
 ```sh
-node lab/audit.mjs --mobile --cycles 2 --report local-check.json
+node lab/audit.mjs --help
 node lab/audit.mjs /private/items.json --mobile --origin https://artist.example --settle 6000 --interval 4000 --deadline 60000 --require-motion
 ```
 
-The first command uses offline fixtures and requires a new output path. Use `--profile examples/profile.json` for per-work settings. Compare `--headed`, `--require-hardware` and Apple Silicon `--require-metal` in the [testing guide](docs/testing.md). Repeat `--origin` for each reviewed HTTPS dependency. For WebKit, install it with Playwright and add `--webkit`. Set `CHROME_BIN` for a specific Chromium executable. Timing arguments are milliseconds. Use `--mobile --dpr 1` to investigate pixel pressure at the same touch viewport. The default mobile ratio is 2.625. Compare both reports before drawing conclusions about physical hardware. The deadline covers each inspection. A timeout reports the interrupted phase. Web documents can show their own loading progress in the interactive lab for up to three minutes. The lab gives direct images and videos up to 25 seconds. Run once in isolation and again in a single queue automatically. Redirect stdout to a private JSON report. No screenshots, titles, raw URLs or console messages are written to the report. Source fingerprints can still identify known works.
+- **Network.** Repeat `--origin` for each reviewed HTTPS dependency. A blocked request can explain a blank work. Inspect the dependency before granting access.
+- **Displays.** Mobile emulation uses 384 × 800 at a pixel ratio of 2.625. Compare `--mobile --dpr 1` for pixel pressure. See [hardware and WebKit checks](docs/testing.md#compare-devices).
+- **Timing.** All durations are in milliseconds. Use `--profile examples/profile.json` for per-work settings. The deadline covers each inspection. In the interactive lab, web documents get three minutes and direct images and videos get 25 seconds.
+- **Privacy.** JSON goes to stdout unless you set `--report`. Reports omit raw URLs, titles, console messages and screenshots. Fingerprints can identify a known work.
 
 | Result | What to do |
 | --- | --- |
@@ -71,7 +82,7 @@ Exit 1 signals unresolved errors, inconclusive or skipped items. With `--require
 
 ## Use from React
 
-Build a local tarball with `npm pack` in the standalone checkout. Install that tarball in a React 19 app, import the stylesheet once, and size the parent.
+Run `npm pack` in the standalone checkout. In your React 19 project, run `npm install /path/to/hedvigian-artwork-viewer-0.2.0-rc.2.tgz`. Import the stylesheet once and give the parent a definite size.
 
 ```tsx
 import { OnChainArtworkViewer } from '@hedvigian/artwork-viewer';
@@ -92,7 +103,9 @@ export function Work({ direct }: { direct: string }) {
 }
 ```
 
-See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19. Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root. Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
+Keep transport settings under application control. Treat `onReady` as a load signal for the original. `onEvidence` distinguishes a frame load, a frame message, an image, a video and an optional poster. A poster can never trigger `onReady`. Motion and sound require separate checks.
+
+See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19. If you embed the TypeScript source directly in a `noEmit` host, enable `allowImportingTsExtensions`. The built package uses standard JavaScript import paths. Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root. Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
 
 The tarball contains the player, CSS and typed helpers. Use the source checkout for the lab and skill. The `/source`, `/playlist`, `/ipfs`, `/policy` and `/content-kind` exports are separately importable. Use `media.exactSource` for an already playable URL to disable resolution and retries via other gateways. `transport` accepts host-controlled gateways, an image route and a frame readiness protocol. Avoid passing metadata into these settings. A local gallery can keep authentication, indexing and relays entirely separate.
 

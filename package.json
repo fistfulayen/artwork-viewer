@@ -1,6 +1,6 @@
 {
   "name": "@hedvigian/artwork-viewer",
-  "version": "0.2.0-rc.1",
+  "version": "0.2.0-rc.2",
   "description": "Original-source digital art viewer for React, with a browser playback lab.",
   "license": "ISC",
   "type": "module",
@@ -41,27 +41,28 @@
     "./viewer.css": "./src/viewer.css"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node build.mjs",
+    "build": "tsc -p tsconfig.json",
     "start": "node lab/serve.mjs",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && node --test --test-concurrency=2 test/*.test.mjs",
     "audit": "node lab/audit.mjs",
     "prepack": "npm run build",
     "build:lab": "node lab/export.mjs",
-    "test:consumer": "node scripts/consumer.mjs"
+    "test:consumer": "node scripts/consumer.mjs",
+    "check:lab": "tsc -p tsconfig.lab.json",
+    "format": "prettier --write src lab test examples scripts",
+    "format:check": "prettier --check src lab test examples scripts"
   },
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
-  "dependencies": {
-    "framer-motion": "^12.23.24",
-    "lucide-react": "^0.553.0"
-  },
   "devDependencies": {
+    "@types/node": "22.15.30",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.2",
     "esbuild": "^0.28.2",
     "playwright": "1.61.1",
+    "prettier": "3.6.2",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "sharp": "0.35.5",

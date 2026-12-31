@@ -1,13 +1,4 @@
-/**
- * What a media resource actually *is*, decided from its bytes.
- *
- * Declared `media_type` values and gateway `Content-Type` headers both lie:
- * a gateway commonly labels an HTML renderer `application/octet-stream`, and
- * the catalog commonly labels a live generative work `video`. Repair decisions
- * are only ever taken on sniffed bytes, so the label is treated as a hint and
- * the leading bytes of the resource are treated as the evidence.
- */
-
+/** Classify a resource using its bytes first, then its MIME type and path. */
 export type MediaContentKind =
   | 'html'
   | 'svg'
@@ -23,14 +14,12 @@ export type MediaContentKind =
   | 'binary';
 
 /** Byte prefixes that identify a container without trusting any header. */
-const MAGIC_SIGNATURES: Array<{ kind: MediaContentKind; bytes: number[]; offset?: number }> = [
+const MAGIC_SIGNATURES: Array<{ kind: MediaContentKind; bytes: number[] }> = [
   { kind: 'image', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] }, // PNG
   { kind: 'image', bytes: [0xff, 0xd8, 0xff] }, // JPEG
   { kind: 'image', bytes: [0x47, 0x49, 0x46, 0x38] }, // GIF8
-  { kind: 'image', bytes: [0x42, 0x4d] }, // BMP
   { kind: 'image', bytes: [0x00, 0x00, 0x01, 0x00] }, // ICO
   { kind: 'video', bytes: [0x1a, 0x45, 0xdf, 0xa3] }, // Matroska / WebM
-  { kind: 'video', bytes: [0x66, 0x74, 0x79, 0x70], offset: 4 }, // ISO-BMFF (mp4/mov/m4v)
   { kind: 'audio', bytes: [0x49, 0x44, 0x33] }, // ID3 (mp3)
   { kind: 'audio', bytes: [0x4f, 0x67, 0x67, 0x53] }, // Ogg
   { kind: 'audio', bytes: [0x66, 0x4c, 0x61, 0x43] }, // FLAC
@@ -39,6 +28,33 @@ const MAGIC_SIGNATURES: Array<{ kind: MediaContentKind; bytes: number[]; offset?
   { kind: 'font', bytes: [0x77, 0x4f, 0x46, 0x32] }, // wOF2
   { kind: 'binary', bytes: [0x25, 0x50, 0x44, 0x46] }, // %PDF
 ];
+
+// The ftyp box is shared by images, audio and movies. Unrecognized major
+// brands defer to MIME and extension evidence. Keep four-byte spaces intact.
+const ISO_BRANDS = new Map<string, MediaContentKind>();
+for (const brand of ['avif', 'avis', 'heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'])
+  ISO_BRANDS.set(brand, 'image');
+for (const brand of ['M4A ', 'M4B ', 'M4P ']) ISO_BRANDS.set(brand, 'audio');
+for (const brand of [
+  'mp41',
+  'mp42',
+  'M4V ',
+  'qt  ',
+  'isom',
+  'avc1',
+  'iso2',
+  'iso3',
+  'iso4',
+  'iso5',
+  'iso6',
+  'dash',
+  '3gp4',
+  '3gp5',
+  '3gp6',
+  '3gp7',
+  'cmfv',
+])
+  ISO_BRANDS.set(brand, 'video');
 
 const EXTENSION_KINDS: Record<string, MediaContentKind> = {
   html: 'html',
@@ -51,6 +67,8 @@ const EXTENSION_KINDS: Record<string, MediaContentKind> = {
   gif: 'image',
   webp: 'image',
   avif: 'image',
+  heic: 'image',
+  heif: 'image',
   bmp: 'image',
   ico: 'image',
   apng: 'image',
@@ -96,9 +114,9 @@ const MIME_KINDS: Array<{ test: RegExp; kind: MediaContentKind }> = [
   { test: /^text\//, kind: 'text' },
 ];
 
-const HTML_TEXT_PATTERN =
-  /<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]|<canvas[\s>]|<meta[\s>]|<frameset[\s>]/i;
-const SVG_TEXT_PATTERN = /<svg[\s>]/i;
+// Match the document root, not markup inside a JavaScript or JSON string.
+const DOCUMENT_START = /^(?:\s|<!--[\s\S]*?-->|<\?xml\s[^>]*\?>|<!doctype\s+svg[^>]*>)*/i;
+const HTML_ROOT = /^<(?:!doctype\s+html|html|head|body|script|canvas|meta|frameset)(?=[\s/>])/i;
 
 /** MIME values gateways hand back when they simply do not know. */
 const UNINFORMATIVE_MIME = new Set([
@@ -134,8 +152,24 @@ function matchesSignature(prefix: Uint8Array, bytes: number[], offset = 0): bool
 export function kindFromBytes(prefix: Uint8Array): MediaContentKind | null {
   if (prefix.byteLength === 0) return null;
 
+  // BM also starts ordinary text. Check the file and DIB headers before
+  // trusting the signature, even when only a prefix is available.
+  if (prefix.length >= 18 && matchesSignature(prefix, [0x42, 0x4d])) {
+    const header = new DataView(prefix.buffer, prefix.byteOffset, prefix.byteLength);
+    const size = header.getUint32(2, true);
+    const pixels = header.getUint32(10, true);
+    const dib = header.getUint32(14, true);
+    if ([12, 16, 40, 52, 56, 64, 108, 124].includes(dib) && pixels >= 14 + dib && size > pixels)
+      return 'image';
+  }
+
+  if (matchesSignature(prefix, [0x66, 0x74, 0x79, 0x70], 4)) {
+    const brand = new TextDecoder('latin1').decode(prefix.subarray(8, 12));
+    return ISO_BRANDS.get(brand) ?? null;
+  }
+
   for (const signature of MAGIC_SIGNATURES) {
-    if (matchesSignature(prefix, signature.bytes, signature.offset)) return signature.kind;
+    if (matchesSignature(prefix, signature.bytes)) return signature.kind;
   }
 
   if (matchesSignature(prefix, [0x52, 0x49, 0x46, 0x46])) {
@@ -149,12 +183,9 @@ export function kindFromBytes(prefix: Uint8Array): MediaContentKind | null {
   // number. Only the first few kilobytes are inspected, which is where a real
   // document declares itself and where a mislabelled binary would not.
   const text = new TextDecoder('utf-8', { fatal: false }).decode(prefix.subarray(0, 4_096));
-  const leading = text.replace(/^﻿/, '').trimStart();
-  if (SVG_TEXT_PATTERN.test(leading.slice(0, 1_024)) && !HTML_TEXT_PATTERN.test(leading.slice(0, 1_024))) {
-    return 'svg';
-  }
-  if (HTML_TEXT_PATTERN.test(leading.slice(0, 2_048))) return 'html';
-  if (leading.startsWith('<?xml') && SVG_TEXT_PATTERN.test(leading.slice(0, 2_048))) return 'svg';
+  const root = text.replace(DOCUMENT_START, '');
+  if (/^<svg(?=[\s/>])/i.test(root)) return 'svg';
+  if (HTML_ROOT.test(root)) return 'html';
 
   return null;
 }
@@ -202,10 +233,9 @@ export function contradictsCatalogMediaType(
   mediaType: string | null | undefined,
   kind: MediaContentKind,
 ): boolean {
+  // SVG may be a static image or a live document with scripts.
+  if (kind === 'svg' && mediaType === 'generative') return false;
   const expected = catalogMediaTypeForKind(kind);
   if (!expected || !mediaType) return false;
-  // A live HTML work legitimately renders under either label in the viewer;
-  // only image/video labels are actually wrong for it.
-  if (expected === 'generative' && mediaType === 'generative') return false;
   return expected !== mediaType;
 }

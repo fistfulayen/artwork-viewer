@@ -1,13 +1,20 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { OnChainArtworkViewer } from '@hedvigian/artwork-viewer';
 import { readPlaylist } from '@hedvigian/artwork-viewer/playlist';
 import '@hedvigian/artwork-viewer/viewer.css';
 
 // In a Next.js app import Display in a page and pass serializable playlist data.
 export function Display({ playlist }: { playlist: unknown }) {
-  const tracks = readPlaylist(playlist);
+  const tracks = useMemo(() => {
+    try {
+      return readPlaylist(playlist);
+    } catch {
+      return [];
+    }
+  }, [playlist]);
   const [index, select] = useState(0);
+  if (!tracks.length) return <p role="alert">Check the playlist source and medium for each work.</p>;
   const position = index % tracks.length;
   const work = tracks[position];
   return (

@@ -1,4 +1,4 @@
-import { parseIpfsRenderSource } from './ipfs';
+import { parseGatewayPath, parseIpfsRenderSource } from './ipfs.ts';
 
 export type Medium = 'generative' | 'image' | 'video';
 export interface Gateways {
@@ -7,25 +7,43 @@ export interface Gateways {
   arweaveGateway?: string;
 }
 
-export function isOnchfsSource(value: string) {
-  if (!/^(?:onchfs:|https:\/\/onch)/i.test(value)) return false;
+function safePath(value: string) {
   const path = value.split(/[?#]/, 1)[0];
-  if (/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)|\\/i.test(path)) return false;
-  return /^(?:onchfs:\/\/|https:\/\/(?:onchfs\.fxhash2\.xyz|onchain\.versecontent\.com)\/)[a-f0-9]{64}(?:[/?#]|$)/i.test(
-    value,
-  );
+  return parseGatewayPath(path) !== null;
+}
+
+const ONCHFS_ROOT =
+  /^(?:onchfs:\/\/|https:\/\/(?:onchfs\.fxhash2\.xyz|onchain\.versecontent\.com)\/)[a-f0-9]{64}(?:[/?#]|$)/i;
+
+export function isOnchfsSource(value: string) {
+  return ONCHFS_ROOT.test(value) && safePath(value);
 }
 
 // Never reconstruct search parameters. Some generators read the raw query,
 // including ordering, repeated keys, plus signs and percent escapes.
+function gateway(base: string, suffix: string): string {
+  if (!base.endsWith('/') || /[?#\\]/.test(base) || !browserSource(base)) return '';
+  if (!base.startsWith('/') && !/^https?:\/\//i.test(base)) return '';
+  return base + suffix;
+}
+
 export function resolveArtworkUrl(value: string, gateways: Gateways = {}) {
   const ipfs = gateways.ipfsGateway || 'https://ipfs.io/ipfs/';
   const ar = gateways.arweaveGateway || 'https://arweave.net/';
   const onchain = gateways.onchfsGateway || 'https://onchain.versecontent.com/';
-  if (isOnchfsSource(value))
-    return value.replace(/^(?:onchfs:\/\/|https:\/\/onchfs\.fxhash2\.xyz\/)/i, onchain);
-  if (value.startsWith('ipfs://')) return ipfs + value.slice(7).replace(/^ipfs\//i, '');
-  if (value.startsWith('ar://')) return ar + value.slice(5);
+  if (ONCHFS_ROOT.test(value)) {
+    if (!safePath(value)) return '';
+    const suffix = value.replace(/^(?:onchfs:\/\/|https:\/\/onchfs\.fxhash2\.xyz\/)/i, '');
+    return suffix === value ? value : gateway(onchain, suffix);
+  }
+  if (value.startsWith('ipfs://')) {
+    if (!parseIpfsRenderSource(value)) return '';
+    return gateway(ipfs, value.slice(7).replace(/^ipfs\//i, ''));
+  }
+  if (value.startsWith('ar://')) {
+    if (!safePath(value) || !/^ar:\/\/[a-zA-Z0-9_-]{43}(?:[/?#]|$)/.test(value)) return '';
+    return gateway(ar, value.slice(5));
+  }
   return value;
 }
 
@@ -57,15 +75,19 @@ export function sourceCandidates(uri: string, options: Transport = {}, proxyFirs
   const primary = exact ? uri : resolveArtworkUrl(uri, options);
   if (!browserSource(primary)) return [];
   if (exact || primary.startsWith('/') || primary.startsWith('data:')) return [primary];
+  // A direct HTTPS URL may carry opaque credentials in any query or fragment.
+  // Never send those to a second host, even one configured as an alternate.
+  if (!uri.startsWith('ipfs://') && /[?#]/.test(uri)) return [primary];
   const parsed = parseIpfsRenderSource(uri);
   if (!parsed) return [primary];
   // Only replicate sources from native IPFS or explicitly configured gateways.
   // Never send arbitrary hosts' signed URLs to a list of public gateways.
   const allowed = [options.ipfsGateway || 'https://ipfs.io/ipfs/', ...(options.ipfsAlternates || [])];
-  const base = allowed.find((prefix) => primary.startsWith(prefix));
+  const base = allowed.find((prefix) => prefix.endsWith('/') && primary.startsWith(prefix));
+  if (!base || !primary.slice(base.length).startsWith(parsed.cid)) return [primary];
   const signed = /[?&](?:X-Amz-|X-Goog-|signature=|token=|expires=)/i.test(primary);
   const proxy = proxyFirst && !signed && options.imageProxy?.(uri);
-  const alternatives = base && !signed ? allowed.map((prefix) => prefix + primary.slice(base.length)) : [];
+  const alternatives = signed ? [] : allowed.map((prefix) => gateway(prefix, primary.slice(base.length)));
   return [...new Set([...(proxy ? [proxy] : []), primary, ...alternatives].filter(browserSource))];
 }
 

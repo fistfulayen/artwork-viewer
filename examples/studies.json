@@ -1,0 +1,6 @@
+{
+  "items": {
+    "4": { "mode": "interactive", "gesture": { "type": "tap", "x": 0.5, "y": 0.5 } },
+    "5": { "mode": "slow", "interval": 61000, "deadline": 165000 }
+  }
+}
