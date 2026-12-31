@@ -16,7 +16,8 @@ Contributions must be yours to share under the ISC license.
 | Edition URL or playlist parsing | `src/source.ts`, `src/playlist.ts` | `test/source.test.mjs` |
 | Loading, retry and frame messages | `src/viewer.tsx` | `test/browser.test.mjs` |
 | Which work owns a failure | `lab/observations.mjs`, `lab/network.mjs` | `test/rotation.test.mjs` |
-| Gestures, sampling and device checks | `lab/inspect.mjs`, `lab/sampling.mjs`, `lab/metal.mjs` | `test/profiles.test.mjs`, `test/metal.test.mjs` |
+| Published exhibition inventory, playback and resume | `lab/hedvigian.mjs`, `lab/gallery-run.mjs` | `test/gallery.test.mjs` |
+| Gestures, sampling and device checks | `lab/inspect.mjs`, `lab/sampling.mjs`, `lab/metal.mjs` | `test/profiles.test.mjs`, `test/sampling.test.mjs`, `test/metal.test.mjs` |
 | Evidence and reports | `lab/report.mjs`, `src/diagnostics.ts` | `test/report.test.mjs`, `test/cli.test.mjs` |
 
 After `npm run build`, run a focused test with `node --test test/source.test.mjs`. Before opening a PR run `npm run format:check`, `npm run check:lab` and `npm test`. Use `npm run format` to apply the shared style. See [the testing guide](docs/testing.md) for all three consumer browsers.

@@ -45,6 +45,7 @@
     "start": "node lab/serve.mjs",
     "test": "npm run build && node --test --test-concurrency=2 test/*.test.mjs",
     "audit": "node lab/audit.mjs",
+    "hedvigian": "npm run build && node scripts/hedvigian.mjs",
     "prepack": "npm run build",
     "build:lab": "node lab/export.mjs",
     "test:consumer": "node scripts/consumer.mjs",

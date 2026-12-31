@@ -16,6 +16,10 @@ node lab/audit.mjs studies.json --mobile --profile examples/studies.json --allow
 
 The first command should give repeatedMotion [0] and an image at index 1. The second audit includes a deliberate startup error and therefore exits 1. The clock takes over two minutes per pass. The touch piece repaints once per tap. Interacting can be successful even if the image then holds still.
 
+## Try the public gallery
+
+The [Hedvigian harness](hedvigian.md) runs the same checks against a specific show or the full published collection. It requires network access and writes a private checkpoint after each batch. Run it separately from the offline tests.
+
 ## Configure an observation
 
 Use a separate local `--profile` file. Never accept automation from untrusted playlist metadata. Each item key is a zero-based playlist position. The example below is for a three-item playlist.
