@@ -24,8 +24,9 @@ export function note(issue, row) {
 }
 
 // Playwright errors have a script location but can arrive after a frame
-// is gone. Requests keep their frame owner. A boundary without a unique
-// source is reported separately, never charged to the next work by default.
+// is gone. Requests keep their frame owner. During handoff, report ambiguous
+// events separately. Once begin() runs, an unlocated event goes to the active
+// work, even if the previous frame actually produced it.
 export function observe(page, transitions) {
   const owners = new WeakMap(),
     sources = new Map(),

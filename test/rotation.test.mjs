@@ -8,17 +8,14 @@ const web = (body) => ({
   type: 'generative',
   source: 'data:text/html,' + encodeURIComponent(body),
 });
-// Only paint the strip outside the central square, on either aspect ratio.
-const edge = web(`<body style="margin:0"><canvas style="display:block"></canvas><script>
-  const canvas = document.querySelector('canvas');
-  const g = canvas.getContext('2d');
-  const w = canvas.width = innerWidth, h = canvas.height = innerHeight;
-  requestAnimationFrame(function paint(t) {
-    g.fillStyle = 'hsl(' + t / 23 + ',95%,55%)';
-    if (w > h) g.fillRect(0, 0, w * .06, h);
-    else g.fillRect(0, 0, w, h * .06);
-    requestAnimationFrame(paint);
-  });
+// Exercise live SVG as well as the rAF canvas in browser.test. Only the
+// outer strip changes, so a square center crop misses every comparison.
+const edge = web(`<body style="margin:0"><svg width="100%" height="100%">
+  <rect width="100%" height="100%"/>
+</svg><script>
+  const strip = document.querySelector('rect');
+  strip.setAttribute(innerWidth > innerHeight ? 'width' : 'height', '6%');
+  setInterval(() => strip.setAttribute('fill', 'hsl(' + performance.now() / 20 + ',95%,55%)'), 80);
 </script>`);
 
 test('mobile top-edge motion survives a closing frame error on each rotation', async () => {

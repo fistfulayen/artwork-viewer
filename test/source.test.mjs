@@ -161,6 +161,14 @@ test('ISO media brands distinguish still images and audio from movies', () => {
     ['M4A ', 'audio'],
     ['mp42', 'video'],
     ['isom', 'video'],
+    ['iso5', 'video'],
+    ['dash', 'video'],
+    ['3gp4', 'video'],
+    ['cmfv', 'video'],
+    ['M4B ', 'audio'],
+    ['hevx', 'image'],
+    ['qt  ', 'video'],
+    ['????', 'binary'],
   ]) {
     const prefix = Buffer.from('....ftyp' + brand);
     prefix.writeUInt32BE(24);

@@ -29,6 +29,33 @@ const MAGIC_SIGNATURES: Array<{ kind: MediaContentKind; bytes: number[] }> = [
   { kind: 'binary', bytes: [0x25, 0x50, 0x44, 0x46] }, // %PDF
 ];
 
+// The ftyp box is shared by images, audio and movies. Unrecognized major
+// brands defer to MIME and extension evidence. Keep four-byte spaces intact.
+const ISO_BRANDS = new Map<string, MediaContentKind>();
+for (const brand of ['avif', 'avis', 'heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'])
+  ISO_BRANDS.set(brand, 'image');
+for (const brand of ['M4A ', 'M4B ', 'M4P ']) ISO_BRANDS.set(brand, 'audio');
+for (const brand of [
+  'mp41',
+  'mp42',
+  'M4V ',
+  'qt  ',
+  'isom',
+  'avc1',
+  'iso2',
+  'iso3',
+  'iso4',
+  'iso5',
+  'iso6',
+  'dash',
+  '3gp4',
+  '3gp5',
+  '3gp6',
+  '3gp7',
+  'cmfv',
+])
+  ISO_BRANDS.set(brand, 'video');
+
 const EXTENSION_KINDS: Record<string, MediaContentKind> = {
   html: 'html',
   htm: 'html',
@@ -136,14 +163,9 @@ export function kindFromBytes(prefix: Uint8Array): MediaContentKind | null {
       return 'image';
   }
 
-  // ISO BMFF carries images and audio as well as movies. An unknown
-  // major brand leaves the decision to MIME and extension evidence.
   if (matchesSignature(prefix, [0x66, 0x74, 0x79, 0x70], 4)) {
     const brand = new TextDecoder('latin1').decode(prefix.subarray(8, 12));
-    if (['avif', 'avis', 'heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].includes(brand)) return 'image';
-    if (['M4A ', 'M4B ', 'M4P '].includes(brand)) return 'audio';
-    if (['mp41', 'mp42', 'M4V ', 'qt  ', 'isom', 'avc1'].includes(brand)) return 'video';
-    return null;
+    return ISO_BRANDS.get(brand) ?? null;
   }
 
   for (const signature of MAGIC_SIGNATURES) {
