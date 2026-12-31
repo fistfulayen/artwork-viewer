@@ -30,7 +30,7 @@ So here it is. **Use it.** When you find the next weird thing we haven’t thoug
 | --- | --- |
 | See a work in a browser | [Open Playback Lab](https://fistfulayen.github.io/artwork-viewer/) and choose **Open artwork +**. |
 | Find out why a piece stops after Next | Run the [offline check](#first-audit) and compare cold loads with two rotations. |
-| Run the collection I built this for | [Test every published work on Hedvigian](#take-it-for-a-spin-through-our-collection). |
+| Run the collection I built this for | [Check every published placement on Hedvigian](#take-it-for-a-spin-through-our-collection). |
 | Embed the player | [Use the React component](#use-from-react). React and React DOM are its only runtime dependencies. |
 | Contribute a case | [Reduce it to a synthetic example](CONTRIBUTING.md) and add a failing test. |
 
@@ -65,7 +65,7 @@ npm run hedvigian -- --show andreas-gysin --limit 2 --cycles 2 --out ../first-li
 
 That’s two works, each loaded on its own, then twice around the queue using the actual Next button. Read `../first-listen/review.json` for the works that need a look. A work can play beautifully and still throw an error when you leave it.
 
-Want the whole thing? The first command lists the public exhibitions. The second runs **every appearance in every published show**, including repeats. Budget several hours or leave it overnight. You can interrupt it and repeat the same command with `--resume`.
+Want the whole thing? The first command lists the public exhibitions. The second attempts **every appearance in every published show**, including repeats. Anything it can’t play goes on the review list. Budget several hours or leave it overnight. You can interrupt it and repeat the same command with `--resume`.
 
 ```sh
 npm run hedvigian -- --list
@@ -143,7 +143,10 @@ export function Work({ direct }: { direct: string }) {
 
 Keep transport settings under application control. Treat `onReady` as a load signal for the original. `onEvidence` distinguishes a frame load, a frame message, an image, a video and an optional poster. A poster can never trigger `onReady`. Motion and sound require separate checks.
 
-See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19. If you embed the TypeScript source directly in a `noEmit` host, enable `allowImportingTsExtensions`. The built package uses standard JavaScript import paths. Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root. Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
+- See the [single work](examples/Work.tsx) and [playlist display](examples/Display.tsx). For a Next.js App Router example, copy Display.tsx and [page.tsx](examples/page.tsx) together into a new route. Use React 19.
+- If you embed the TypeScript source directly in a `noEmit` host, enable `allowImportingTsExtensions`. The built package uses standard JavaScript import paths.
+- Import the optional GraphicsCapabilities, PlaybackReport and PlaybackObservation types from the package root.
+- Run `npm run test:consumer` to verify installation, source helpers, strict TypeScript, SSR and browser execution from a packed tarball.
 
 The tarball contains the player, CSS and typed helpers. Use the source checkout for the lab and skill. The `/source`, `/playlist`, `/ipfs`, `/policy` and `/content-kind` exports are separately importable. Use `media.exactSource` for an already playable URL to disable resolution and retries via other gateways. `transport` accepts host-controlled gateways, an image route and a frame readiness protocol. Avoid passing metadata into these settings. A local gallery can keep authentication, indexing and relays entirely separate.
 

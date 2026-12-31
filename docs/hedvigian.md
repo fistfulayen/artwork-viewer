@@ -30,7 +30,7 @@ For each slot we ask the public artwork API for that edition in that show. The t
 
 The lab starts each playable edition cold, then uses **Next** through a batch of eight, including the wrap back to the first work. A new batch gets a new browser. Transitions across batch boundaries are untested. A missing source keeps its inventory position but does not enter the playback queue. If a timeout interrupts a rotation, remaining items in that rotation are marked `not-run`. The next batch still runs.
 
-Use `--batch 2` with `--start N --limit 2` to investigate an adjacent pair. Add `--cycles 2` for two rotations. Use `--headed` to watch, `--mobile` for touch emulation or `--require-metal` on a suitable Mac. See [device checks](testing.md#compare-devices). A full run can take hours. Keep one running at a time.
+Use `--batch 2` with `--start N --limit 2` to investigate an adjacent pair. Add `--cycles 2` for two rotations. Use `--headed` to watch, `--mobile` for touch emulation or `--require-metal` on a suitable Mac. See [device checks](testing.md#compare-devices). A full run can take hours and make thousands of requests. Lookups run one at a time, with playback between batches. Start small, run only one copy and avoid scheduling frequent full sweeps.
 
 ## Stop, resume and review
 
@@ -40,7 +40,7 @@ Stop with Ctrl+C. Repeat the command with the same options and add `--resume`.
 npm run hedvigian -- --all --out ../long-play --resume
 ```
 
-The output directory must be new for a fresh run. The parent must exist. Resume checks the ordered placement list and playback options, then reuses completed batch files. A partially executed batch runs again. Keep the same machine and checkout. Resume preserves historical measurements, including failures. For a fresh test of changed media, use a new directory. A URL fingerprint cannot detect different bytes served from the same address.
+The output directory must be new for a fresh run. The parent must exist. Resume checks the ordered placement list and playback options, then reuses completed batch files. If the browser or GPU check fails, the run stops. Measurements go into a separate `interrupted-*.json` file. Resume retries that batch. Checkpoints require a local filesystem with hard links. Files ending in `.partial` are never treated as completed work. Keep the same machine and checkout. Resume preserves historical measurements, including failures. For a fresh test of changed media, use a new directory. A URL fingerprint cannot detect different bytes served from the same address.
 
 - **inventory.json** records each placement and its index within the selected show or whole collection. A range retains its original indices.
 - **batch-000000.json** and subsequent files contain the full [Playback Lab reports](testing.md) and a slot map. Match a slot’s `local` to the report row’s `index`. A slot with only an issue never ran. Batch filenames count positions within the requested range.
@@ -52,6 +52,6 @@ Exit 0 means no flags. Exit 1 means something needs review. Exit 2 means setup, 
 
 The harness serves the lab in memory under the gallery’s origin in a fresh browser context so the public IPFS relay accepts the parent. It keeps the artwork in an opaque frame with scripts and pointer lock enabled. Gallery IPFS image and document paths retain the CID, file path, seed query and fragment. Potentially signed HTTPS URLs stay on the original host. The gallery’s Arweave HTML display parameter is added only when absent.
 
-Each batch permits the direct origins it needs from the [reviewed list](../examples/hedvigian-origins.json). Art Blocks generator batches also permit cdnjs. The same permissions apply to all works in a batch. For a narrower review use `--batch 1`. After reviewing a dependency, add `--origin https://example.org` once for each additional HTTPS origin. Unlisted direct sources are flagged before playback. A denied subresource can produce `origin-blocked`. Playwright routing cannot enforce complete network isolation. See [trust boundaries](design.md#trust-boundaries).
+Each batch permits the direct origins it needs from the [allowed origins](../examples/hedvigian-origins.json). Many hosts serve unrelated users. An allowed host says nothing about the trustworthiness of its content. Art Blocks generator batches also permit cdnjs. The same permissions apply to all works in a batch. For a narrower review use `--batch 1`. After reviewing a dependency, add `--origin https://example.org` once for each additional HTTPS origin. Unlisted direct sources are flagged before playback. A denied subresource can produce `origin-blocked`. Playwright routing cannot enforce complete network isolation. See [trust boundaries](design.md#trust-boundaries).
 
 Reports contain public slugs, links, settings and fingerprints. Keep them private. When [filing a bug](../CONTRIBUTING.md), share the smallest synthetic reproduction you can make, the browser and the relevant issue codes. Leave the artwork and reports out of Git.

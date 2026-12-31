@@ -8,18 +8,18 @@ import { SetupError } from './errors.mjs';
 import { digest } from './report.mjs';
 
 export const gallery = 'https://www.hedvigian.com';
-const reviewed = new Set(
+const allowedOrigins = new Set(
   JSON.parse(readFileSync(new URL('../examples/hedvigian-origins.json', import.meta.url), 'utf8')),
 );
 const token = /^(0x[0-9a-f]{40}|kt1[a-z0-9]{33}):(\d+)$/i;
 
-export async function publicJson(path) {
+export async function publicJson(path, request = fetch, wait = sleep) {
   const url = new URL(path, gallery);
-  if (url.origin !== gallery || !url.pathname.startsWith('/api/')) throw new SetupError('Invalid API path.');
+  if (url.origin !== gallery || url.username || url.password || !url.pathname.startsWith('/api/'))
+    throw new SetupError('Invalid API path.');
   for (let attempt = 0; attempt < 3; attempt++) {
-    const response = await fetch(url, {
+    const response = await request(url, {
       redirect: 'error',
-      credentials: 'omit',
       signal: AbortSignal.timeout(30000),
     }).catch(() => null);
     if (response?.ok) {
@@ -38,7 +38,7 @@ export async function publicJson(path) {
     }
     await response?.body?.cancel();
     if (response && response.status < 500 && response.status !== 429) break;
-    if (attempt < 2) await sleep(1000 * 2 ** attempt);
+    if (attempt < 2) await wait(1000 * 2 ** attempt);
   }
   throw new SetupError('Gallery request failed.');
 }
@@ -72,7 +72,7 @@ async function members(group, get) {
         verify(typeof slug === 'string' && token.test(slug.replace('-', ':')));
         const key = slug.replace('-', ':').toLowerCase();
         verify(!slugs.has(key));
-        slugs.set(key, slug);
+        slugs.set(key, /^0x/i.test(slug) ? slug.toLowerCase() : slug);
       }
       offset += page.artworks.length;
     }
@@ -102,10 +102,11 @@ function transport(uri, type) {
   // Retain original queries and fragments. The gallery relay supplies the
   // document's base directory and serves each dependency under the same CID.
   const url = URL.parse(uri);
-  if (url?.protocol === 'https:' && (!reviewed.has(url.origin) || url.username || url.password)) return uri;
+  if (url?.protocol === 'https:' && (!allowedOrigins.has(url.origin) || url.username || url.password))
+    return uri;
   // Do not move potentially signed query strings to another origin.
   if (
-    url &&
+    url?.protocol === 'https:' &&
     [...url.searchParams.keys()].some((k) => /^(?:x-amz-|x-goog-|token$|signature$|expires$)/i.test(k))
   )
     return uri;
@@ -154,8 +155,8 @@ export async function resolveEdition(entry, get = publicJson, origins = []) {
     readPlaylist({ source: uri, type });
     const source = transport(uri, type);
     const origin = new URL(source).origin;
-    if (!source.startsWith('data:') && !reviewed.has(origin) && !origins.includes(origin))
-      return { issue: 'unreviewed-origin' };
+    if (!source.startsWith('data:') && !allowedOrigins.has(origin) && !origins.includes(origin))
+      return { issue: 'origin-not-allowed' };
     const [track] = readPlaylist({
       source,
       type,

@@ -1,9 +1,10 @@
+import { observation } from '../lab/report.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { readdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gallery, inventory, resolveEdition } from '../lab/hedvigian.mjs';
+import { gallery, inventory, resolveEdition, publicJson } from '../lab/hedvigian.mjs';
 import { inspectBatch, runGallery } from '../lab/gallery-run.mjs';
 const evm = '0x' + 'b'.repeat(40);
 const tezos = 'KT1' + 'AcB'.repeat(11);
@@ -53,7 +54,7 @@ test('published membership includes entries past 1,000, repeats, and case-sensit
   );
 });
 
-test('direct original only, exact seed, transport policy, identity checks and reviewed origins', async () => {
+test('direct original only, exact seed, transport policy, identity checks and allowed origins', async () => {
   const seed = '?fxhash=ab+C%2Fd&n=2&n=3#edition';
   const source = 'https://ipfs.io/ipfs/' + cid + '/dir/index.html' + seed;
   const get = async (path) => {
@@ -73,7 +74,7 @@ test('direct original only, exact seed, transport policy, identity checks and re
     (await resolve('https://arweave.net/test.html' + seed)).track.source,
     'https://arweave.net/test.html' + seed.replace('#', '&cd=12#'),
   );
-  assert.equal((await resolve('https://other.invalid/token')).issue, 'unreviewed-origin');
+  assert.equal((await resolve('https://other.invalid/token')).issue, 'origin-not-allowed');
   assert.equal((await resolve('https://127.0.0.1/token')).issue, 'unsupported-source');
   assert.equal((await resolve('/artwork-previews/t.jpg')).issue, 'preview-only');
   assert.equal((await resolve(gallery + '/artwork-previews/t.jpg')).issue, 'preview-only');
@@ -108,9 +109,12 @@ test('a failed lookup retains its slot and cannot shift evidence or leak metadat
       );
       assert.deepEqual(opts.origins, ['https://generator.artblocks.io', 'https://cdnjs.cloudflare.com']);
       assert.equal(opts.origin, gallery + '/browser-test');
-      return null;
+      return {
+        rows: tracks.map((track, index) => observation(track, { mode: 'standard', samples: 3 }, index, 0)),
+      };
     },
   );
+  assert.equal(result.report.rows.length, 2);
   assert.deepEqual(
     result.slots.map((s) => s.local),
     [0, undefined, 1],
@@ -188,4 +192,101 @@ test('a batch with no original media still accounts for every slot and requests 
     { index: 0, issue: 'preview-only' },
     { index: 1, issue: 'lookup-failed' },
   ]);
+});
+
+test('gallery metadata stays on the public API, bounds bodies and retries only transient failures', async () => {
+  const path = '/api/groups?public=1';
+  const waits = [];
+  const codes = [429, 503, 200];
+  const request = async (url, options) => {
+    assert.equal(url.href, gallery + path);
+    assert.equal(options.redirect, 'error');
+    return new Response('[]', { status: codes.shift() });
+  };
+  for (const invalid of [
+    'https://outside.invalid/api/groups',
+    '//outside.invalid/api/groups',
+    '/api/../login',
+    '/admin',
+  ])
+    await assert.rejects(publicJson(invalid, request), /Invalid API/);
+  assert.equal(codes.length, 3);
+  assert.deepEqual(await publicJson(path, request, async (ms) => waits.push(ms)), []);
+  assert.deepEqual(waits, [1000, 2000]);
+  let calls = 0;
+  const missing = async () => {
+    calls++;
+    return new Response('', { status: 404 });
+  };
+  await assert.rejects(publicJson(path, missing), /request failed/);
+  assert.equal(calls, 1);
+  await assert.rejects(
+    publicJson(path, async () => new Response('[]', { headers: { 'content-length': '20000000' } })),
+    /Invalid gallery/,
+  );
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(16 * 1024 * 1024));
+      controller.enqueue(new Uint8Array(1));
+      controller.close();
+    },
+  });
+  await assert.rejects(
+    publicJson(path, async () => new Response(stream)),
+    /too large/,
+  );
+});
+
+test('session loss stops immediately and resume retries the interrupted batch with its original index', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gallery-'));
+  try {
+    const directory = join(dir, 'run');
+    const config = {
+      directory,
+      entries: [item(10), item(11), item(12)],
+      batchSize: 1,
+      options: { cycles: 1 },
+      resume: true,
+    };
+    const calls = [];
+    const inspect = async ([entry]) => {
+      const { index } = entry;
+      calls.push(index);
+      const row = { index: 0, issues: [], result: 'image-loaded' };
+      const rows = [
+        { ...row, phase: 'cold' },
+        { ...row, phase: 'sequence', advanced: true, detached: true },
+      ];
+      const report = { cycles: 1, rows, transitions: [] };
+      if (calls.length === 2) report.failure = 'session-error';
+      if (index === 11)
+        rows[1] = { ...row, phase: 'sequence', result: 'not-run', issues: ['sequence-interrupted'] };
+      if (index === 12) {
+        rows.shift();
+        Object.assign(rows[0], { http: 502, advanced: false, result: 'failed', issues: ['http-error'] });
+      }
+      return { slots: [{ index, local: 0 }], report };
+    };
+    const run = () => runGallery(config, inspect, () => {});
+    await assert.rejects(run(), /Missing inventory/);
+    config.resume = false;
+    assert.equal(await run(), 2);
+    assert.deepEqual(calls, [10, 11]);
+    const files = await readdir(directory);
+    assert(!files.includes('batch-000001.json'));
+    assert(!files.includes('review.json'));
+    const partial = files.find((name) => name.startsWith('interrupted-'));
+    assert.equal(
+      JSON.parse(await readFile(join(directory, partial), 'utf8')).report.failure,
+      'session-error',
+    );
+    config.resume = true;
+    assert.equal(await run(), 1);
+    assert.deepEqual(calls, [10, 11, 11, 12]);
+    const { flagged } = JSON.parse(await readFile(join(directory, 'review.json'), 'utf8'));
+    assert.deepEqual(flagged[0].reasons, ['not-run', 'sequence-interrupted']);
+    assert.deepEqual(flagged[1].reasons, ['incomplete', 'failed', 'http-error', 'http-502', 'navigation']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
