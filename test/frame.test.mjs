@@ -71,3 +71,25 @@ test('frame storage preserves original code, supports a pagehide write and is pr
   assert.equal(await p.evaluate(() => localStorage.getItem('test')), 'parent');
   assert.deepEqual(errors, []);
 });
+
+test('only pinned Art Blocks endpoints request a credential-free, integrity-checked program', async (t) => {
+  const source = 'https://generator.artblocks.io/1/0x059edd72cd353df5106d2b9cc5ab83a52287ac3a/2000399';
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (uri, options) => {
+    requests.push({ uri, options });
+    throw new TypeError('integrity mismatch');
+  });
+  for (const uri of [source + '?foo', source + '#title', source.replace('399', '398')])
+    assert.equal(await frameSource(uri), uri);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(await Promise.all([frameSource(source), frameSource(source)]), [source, source]);
+  assert.equal(requests.length, 1);
+  const [{ uri, options }] = requests;
+  assert.equal(uri, source);
+  assert.equal(options.credentials, 'omit');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.referrerPolicy, 'no-referrer');
+  assert.match(options.integrity, /^sha256-[a-zA-Z0-9+/]{43}=$/);
+  assert.equal(await frameSource(source), source);
+  assert.equal(requests.length, 2);
+});

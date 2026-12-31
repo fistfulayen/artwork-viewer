@@ -5,7 +5,7 @@
 - Open the gallery with six four-work playlists from Hedvigian. Mix across sets, link to a specific playlist, follow the edition credits and export a complete set as JSON.
 - Run the same four opening works in the published Playback Lab. Keep controlled synthetic cases available for offline regression tests.
 - Verify selected token sources at build time and bundle the ten reviewed Art Blocks generator documents so repeat visits run the original programs without repeated generator requests.
-- Isolate temporary storage for the pinned *Stained Unravel, Spring* document. Keep fxhash seeds when opening an IPFS directory and retry public IPFS images and video on alternate gateways in interactive galleries.
+- Isolate temporary storage for the pinned *Stained Unravel, Spring*, *Construction Token #399* and *Moments – Digital Edition #79* documents. Keep fxhash seeds when opening an IPFS directory and retry public IPFS images and video on alternate gateways in interactive galleries.
 
 ## 0.4.0
 
