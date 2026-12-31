@@ -226,6 +226,7 @@ test('only the current opaque frame can signal readiness', async () => {
       show('2');
     });
     await page.locator('[data-token-id="2"] iframe').waitFor();
+    assert.equal(await page.locator('iframe').getAttribute('sandbox'), 'allow-scripts allow-pointer-lock');
     await canvas.waitFor();
     await page.evaluate(() => {
       const current = document.querySelector('iframe').contentWindow;
@@ -247,4 +248,15 @@ test('only the current opaque frame can signal readiness', async () => {
   } finally {
     await browser.close();
   }
+});
+
+test('audit distinguishes off-list redirects from approved transports', async () => {
+  const { unapprovedRedirect } = await import('../lab/runner.mjs');
+  const allowed = new Set(['https://art.example']);
+  const check = (url, redirected = true) =>
+    unapprovedRedirect({ url: () => url, redirectedFrom: () => redirected }, allowed);
+  assert(!check('https://art.example/edition'));
+  assert(!check('https://other.example/edition', false));
+  assert(check('https://other.example/edition'));
+  assert(check('http://art.example/edition'));
 });

@@ -32,6 +32,14 @@ export function allowedRequest(request, mainFrame, allowed) {
     (!request.isNavigationRequest() || request.frame() !== mainFrame)
   );
 }
+// Browser routing does not intercept every redirect. Flag an unreviewed
+// destination even when the network layer has already followed it.
+export function unapprovedRedirect(request, allowed) {
+  if (!request.redirectedFrom()) return false;
+  const url = new URL(request.url());
+  return url.protocol !== 'https:' || !allowed.has(url.origin);
+}
+
 // A canvas may simply be drawing numbered bitmaps. Keep only a boolean in
 // the report. A sprite or texture collection also warrants a human check.
 export function sequenceDetector() {
@@ -194,6 +202,7 @@ export async function audit(tracks, options = {}) {
       const req = resp.request(),
         row = requests.get(req);
       if (!row || current !== row) return;
+      if (unapprovedRedirect(req, allowed)) note('redirect-unapproved', row);
       if (req.resourceType() === 'image' && resp.ok()) {
         if (!sequences.has(row)) sequences.set(row, sequenceDetector());
         if (sequences.get(row)(req.url())) row.numberedImages = true;
@@ -354,7 +363,9 @@ export async function audit(tracks, options = {}) {
         current = null;
         if (phase === 'sequence' && !expired) {
           try {
-            current = queue[slot + 1] ?? null;
+            // Final Next mounts the first work again. Give that unmeasured
+            // mount its own owner so startup errors cannot taint the last row.
+            current = queue[slot + 1] ?? { index: offset, cycle: repeats + 1, issues: [], diagnostics: [] };
             attribution.advance(row, current);
             const next = page.getByRole('button', { name: 'Next', exact: true });
             if (mobile) await next.tap({ timeout: 8000 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { sourceCandidates as candidates, type Transport, type Medium } from './source';
 import { resolvePolicyPoster, type PosterPolicy } from './policy';
 
@@ -188,6 +188,12 @@ function Surface(props: SurfaceProps) {
   return <Attempt key={attempt} {...props} retry={() => retry((n) => n + 1)} />;
 }
 
+// During hydration only the server snapshot is allowed to match the initial DOM.
+// Mount a live frame once, after its load observer can see the first navigation.
+const subscribe = () => () => {};
+const client = () => true;
+const server = () => false;
+
 function Attempt({
   sources,
   posters,
@@ -208,6 +214,7 @@ function Attempt({
   progressiveImagePoster = false,
   stallTimeoutMs,
 }: SurfaceProps & { retry: () => void }) {
+  const canMountFrame = useSyncExternalStore(subscribe, client, server);
   const original = useSources(sources, stallTimeoutMs);
   const poster = useSources(posters, type === 'image' && progressiveImagePoster ? stallTimeoutMs : undefined);
   const { uri, loaded } = original;
@@ -216,6 +223,7 @@ function Attempt({
   const video = useRef<HTMLVideoElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
   const image = useRef<HTMLImageElement>(null);
+  const preview = useRef<HTMLImageElement>(null);
   const readyReported = useRef(false);
   const errorReported = useRef(false);
   const artLabel = labelFor(identity);
@@ -239,7 +247,23 @@ function Attempt({
   }
 
   useEffect(() => {
-    if (!handshake || loaded) return;
+    // Server-rendered resources can finish before React subscribes.
+    const element = image.current;
+    if (element?.complete) {
+      if (element.naturalWidth) ready('image-loaded');
+      else original.advance();
+    }
+    const movie = video.current;
+    if (movie?.error) original.advance();
+    else if (movie && movie.readyState >= movie.HAVE_CURRENT_DATA) ready('video-loaded');
+    if (preview.current?.complete) {
+      if (preview.current.naturalWidth) poster.ready();
+      else poster.advance();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!canMountFrame || !handshake || loaded) return;
     const frame = iframe.current?.contentWindow;
     if (!frame) return;
     const receive = (event: MessageEvent) => {
@@ -250,7 +274,7 @@ function Attempt({
     // Also request after subscription in case a cached document already loaded.
     frame.postMessage({ type: handshake.request }, '*');
     return () => window.removeEventListener('message', receive);
-  }, [uri, loaded, handshake?.ready, handshake?.request, onReady, onEvidence]);
+  }, [uri, loaded, canMountFrame, handshake?.ready, handshake?.request, onReady, onEvidence]);
 
   useEffect(() => {
     const element = video.current;
@@ -292,7 +316,7 @@ function Attempt({
             <div className="av-placeholder" />
           </div>
         )}
-        {type === 'generative' && (
+        {type === 'generative' && canMountFrame && (
           <iframe
             key={uri}
             ref={iframe}
@@ -333,6 +357,7 @@ function Attempt({
         )}
         {showPoster && (
           <img
+            ref={preview}
             key={'poster/' + poster.uri}
             src={poster.uri}
             alt=""

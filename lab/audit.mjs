@@ -1,4 +1,4 @@
-import { readFile, open, stat } from 'node:fs/promises';
+import { readFile, lstat, writeFile, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { readPlaylist } from '../dist/playlist.js';
 import { audit } from './runner.mjs';
@@ -15,7 +15,17 @@ const flags = [
   'allow-audio',
 ];
 const strings = ['profile', 'report', 'cycles', 'dpr', 'settle', 'interval', 'deadline'];
-let output;
+// Fail fast for an existing path. Exclusive creation at write time also
+// protects against a competing writer without leaving empty reservations.
+async function checkDestination(path) {
+  try {
+    await lstat(path);
+  } catch (error) {
+    if (error.code === 'ENOENT') return;
+    throw error;
+  }
+  throw Object.assign(Error('Report already exists'), { code: 'EEXIST' });
+}
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -41,7 +51,7 @@ try {
   );
   const list = readPlaylist(input);
   const profile = 'profile' in values ? await read(values.profile) : undefined;
-  if ('report' in values) output = await open(values.report, 'wx', 0o600);
+  if ('report' in values) await checkDestination(values.report);
   const report = await audit(list, {
     origins,
     mobile: !!values.mobile,
@@ -55,7 +65,7 @@ try {
     ...timing,
   });
   const json = JSON.stringify(report, null, 2) + '\n';
-  if (output) await output.writeFile(json);
+  if ('report' in values) await writeFile(values.report, json, { flag: 'wx', mode: 0o600 });
   else process.stdout.write(json);
   if (
     report.rows.some((r) => ['failed', 'inconclusive', 'not-run'].includes(r.result)) ||
@@ -78,6 +88,4 @@ try {
       'Audit could not run. Check the build, Playwright browser, input files, HTTPS origins and timing options.',
     );
   process.exitCode = 2;
-} finally {
-  await output?.close();
 }

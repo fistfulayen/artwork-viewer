@@ -30,11 +30,18 @@ for (const file of ['Work.tsx', 'Display.tsx', 'page.tsx']) copyFileSync('exampl
 writeFileSync(
   join(cwd, 'demo.tsx'),
   `
-import {createRoot} from 'react-dom/client';
+import {createRoot,hydrateRoot} from 'react-dom/client';
+import {OnChainArtworkViewer} from '@hedvigian/artwork-viewer';
 import type {PlaybackReport} from '@hedvigian/artwork-viewer';
 import {Work} from './Work';
 const source='data:text/html,'+encodeURIComponent('<canvas></canvas><script>document.querySelector("canvas").width=529</script>');
-createRoot(document.getElementById('root')!).render(<Work direct={source}/>);
+const root=document.getElementById('root')!;
+const media=JSON.parse(decodeURIComponent(root.dataset.media || 'null'));
+if(media) {
+ const record=(e:string)=>root.dataset.events=(root.dataset.events||'')+e;
+ hydrateRoot(root,<OnChainArtworkViewer media={media} stallTimeoutMs={600}
+   onEvidence={record} onTerminalError={()=>record('failed')}/>);
+} else createRoot(root).render(<Work direct={source}/>);
 `,
 );
 run('./node_modules/.bin/tsc', [
@@ -56,10 +63,20 @@ run('node', [
   '-e',
   `
 import {createElement} from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
+import {renderToStaticMarkup,renderToString} from 'react-dom/server';
+import {writeFileSync} from 'node:fs';
 import {OnChainArtworkViewer} from '@hedvigian/artwork-viewer';
 const html=renderToStaticMarkup(createElement(OnChainArtworkViewer,{media:{type:'image',uri:'https://demo.invalid/test.png'}}));
 if(!html.includes('test.png'))throw Error('SSR failed');
+const sources = {
+ image:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>'),
+ generative:'data:text/html,'+encodeURIComponent('<canvas></canvas>'),
+};
+for (const [type,uri] of Object.entries(sources)) {
+ const media={type,uri};
+ const content=renderToString(createElement(OnChainArtworkViewer,{media,stallTimeoutMs:600}));
+ writeFileSync(type+'.html','<!doctype html><div id="root" data-media="'+encodeURIComponent(JSON.stringify(media))+'">'+content+'</div>');
+}
 for(const name of ['source','playlist','ipfs','policy','content-kind'])await import('@hedvigian/artwork-viewer/'+name);
 `,
 ]);
@@ -80,7 +97,25 @@ try {
   await page.goto(pathToFileURL(join(cwd, 'index.html')).href);
   await page.frameLocator('iframe').locator('canvas[width="529"]').waitFor({ timeout: 10000 });
   assert((await page.locator('iframe').boundingBox()).height > 250);
-  console.log('Verified React installation, types, SSR, CSS and sandbox execution', pack.filename);
+  const signals = [];
+  page.on('pageerror', (err) => assert.fail(err.message));
+  for (const type of ['image', 'generative']) {
+    await page.goto(pathToFileURL(join(cwd, type + '.html')).href);
+    if (type === 'image')
+      assert(await page.locator('img').evaluate((el) => el.complete && el.naturalWidth > 0));
+    // Hydrate only after the browser has finished parsing and loading the page.
+    await page.addScriptTag({ path: join(cwd, 'app.js') });
+    await page.waitForTimeout(1000);
+    signals.push(await page.locator('#root').getAttribute('data-events'));
+    if (type === 'image')
+      assert.equal(await page.locator('img').evaluate((el) => getComputedStyle(el).opacity), '1');
+    else await page.frameLocator('iframe').locator('canvas').waitFor({ timeout: 3000 });
+  }
+  assert.deepEqual(signals, ['image-loaded', 'frame-loaded']);
+  console.log(
+    'Verified React installation, types, SSR, delayed hydration, CSS and sandbox execution',
+    pack.filename,
+  );
 } finally {
   await browser.close();
 }

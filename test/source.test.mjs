@@ -39,7 +39,7 @@ test('alternate gateways carry the file, query and fragment, or stay off', () =>
   assert.deepEqual(sourceCandidates('https://name:secret@example.com'), []);
   assert.deepEqual(sourceCandidates('/local/token?seed=9', opts, true, true), ['/local/token?seed=9']);
 });
-test('the iframe is opaque, and SSR keeps the URL exact', () => {
+test('SSR defers live code until hydration and keeps image URLs exact', () => {
   const props = {
     media: {
       type: 'generative',
@@ -48,8 +48,11 @@ test('the iframe is opaque, and SSR keeps the URL exact', () => {
       poster: 'https://thumbnail.invalid',
     },
   };
-  const html = renderToStaticMarkup(React.createElement(OnChainArtworkViewer, props));
-  assert.match(html, /sandbox="allow-scripts allow-pointer-lock"/);
+  const frame = renderToStaticMarkup(React.createElement(OnChainArtworkViewer, props));
+  assert.doesNotMatch(frame, /<iframe|example.org|allow-same-origin/);
+  const html = renderToStaticMarkup(
+    React.createElement(OnChainArtworkViewer, { ...props, media: { ...props.media, type: 'image' } }),
+  );
   assert.doesNotMatch(html, /_cb=|thumbnail.invalid|allow-same-origin/);
   assert.match(html, /fxhash=ab\+cd%2F&amp;x=3&amp;x=4#seed/);
 });

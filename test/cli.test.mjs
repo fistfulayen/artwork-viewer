@@ -23,6 +23,10 @@ test('CLI validates before launch, preserves existing reports, and enforces moti
     assert.match(invalid.stderr, /item 1/);
     assert(!invalid.stderr.includes('secret'));
     writeFileSync(input, JSON.stringify(samples.items[1]));
+    const profile = join(dir, 'profile.json');
+    writeFileSync(profile, JSON.stringify({ default: { mode: 'invalid' } }));
+    assert.equal(run(['--profile', profile]).status, 2);
+    assert.throws(() => statSync(report), { code: 'ENOENT' });
     const first = run([]);
     assert.equal(first.status, 0, first.stderr);
     const json = readFileSync(report, 'utf8');

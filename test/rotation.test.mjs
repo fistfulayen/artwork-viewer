@@ -35,3 +35,10 @@ test('a closing frame cannot fail its successor, even on a later rotation', asyn
   assert(report.transitions.some((t) => t.issue === 'runtime-error' && t.from === 0));
   assert(!/private-example|data:text|Phase drift/.test(JSON.stringify(report)));
 });
+
+test('a startup error on wraparound belongs to the first work', async () => {
+  const report = await audit([samples.items[3], samples.items[0]], { cycles: 2, settle: 600, interval: 400 });
+  assert.deepEqual(report.repeatedMotion, [1], JSON.stringify(report.transitions));
+  assert(report.rows.filter((r) => r.index === 0).every((r) => r.issues.includes('runtime-error')));
+  assert(!report.transitions.some((t) => t.attribution === 'ambiguous' && t.from === 1));
+});
