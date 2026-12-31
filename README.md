@@ -1,8 +1,26 @@
 # Artwork Viewer
 
-Run the original digital artwork in a browser. Use the same React player for a single edition, a gallery wall and a repeatable playback test. [Why we built this](docs/design.md) · [Contributing](CONTRIBUTING.md) · [Agent skill](skills/inspect-digital-art/SKILL.md)
+**A React player for digital art and a browser lab for figuring out why the 43rd piece worked yesterday.**
+
+I spent a good chunk of my career trying to get music to play on the Internet. Having apparently learned absolutely nothing from that experience, I started collecting software as art.
 
 **[Try the browser demo](https://fistfulayen.github.io/artwork-viewer/)** · [Download the lab, React package or skill](https://github.com/fistfulayen/artwork-viewer/releases/tag/v0.2.0-rc.2) · [Report a playback case](https://github.com/fistfulayen/artwork-viewer/issues/new/choose)
+
+[Hedvig and I](https://www.hedvigian.com/) live with a lot of this work. I think of some of Kim Asendorf’s pieces the way I think of a record I didn’t quite get the first time I heard it. Somewhere along the way I went from “I don’t get it” to “Can we put that one on again?”
+
+So I’d like the damn thing to **play**.
+
+You get a piece working in a browser. Great. You hang a screen on the wall. Great. You let it run through the collection and go to bed. In the morning the screen is white.
+
+Did the artist make it white? Is it going to do something at noon? Did the piece *before* this one crash the browser?
+
+My favorite “fix” is to show a screenshot of the work. Imagine pressing Play and getting the album cover.
+
+I got tired of fighting the intricacies of displaying generative art every time I started a new project. I wanted one viewer I could use in the gallery, on the wall, and while putting together a show. I also wanted a way to answer the questions above without spending the night staring at a white rectangle.
+
+So here it is. **Use it.** When you find the next weird thing we haven’t thought of, [show us how to reproduce it](https://github.com/fistfulayen/artwork-viewer/issues/new/choose). Even better, [fix it and send a pull request](CONTRIBUTING.md). Please include a test. I’d love to only learn each of these lessons once.
+
+— Ian Rogers
 
 [![Playback Lab showing the included moving canvas example](docs/playback-lab.png)](https://fistfulayen.github.io/artwork-viewer/)
 
@@ -12,10 +30,11 @@ Run the original digital artwork in a browser. Use the same React player for a s
 | --- | --- |
 | See a work in a browser | [Open Playback Lab](https://fistfulayen.github.io/artwork-viewer/) and choose **Open artwork +**. |
 | Find out why a piece stops after Next | Run the [offline check](#first-audit) and compare cold loads with two rotations. |
+| Run the collection I built this for | [Test every published work on Hedvigian](#take-it-for-a-spin-through-our-collection). |
 | Embed the player | [Use the React component](#use-from-react). React and React DOM are its only runtime dependencies. |
 | Contribute a case | [Reduce it to a synthetic example](CONTRIBUTING.md) and add a failing test. |
 
-**This checkout targets 0.2.0-rc.2.** Use the versioned download above for a matching viewer, offline demo and skill. The hosted demo tracks the latest preview. The CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
+**The current release candidate is 0.2.0-rc.2.** The gallery harness lives on [main](https://github.com/fistfulayen/artwork-viewer/tree/main). The hosted demo tracks the latest preview. The CLI requires Chromium’s OS sandbox by default. Use optional WebKit only for reviewed works. Physical graphics verification is pending.
 
 [What we learned testing 110 artworks](docs/110-artworks.md) · [Testing guide](docs/testing.md) · [Changes since RC1](CHANGELOG.md)
 
@@ -35,6 +54,25 @@ Expect six observations. Index 0 is **Phase drift**, a moving canvas. Index 1 is
 For a visual check, run `npm start` and open [the local lab](http://127.0.0.1:4173). Navigate with the arrows or use **Open artwork + → Try six examples**. One deliberately throws at startup. The browser may still report **Frame only** because the document loaded. The [six-work tutorial](docs/testing.md#try-it-offline) shows how the CLI catches the error.
 
 Run `npm run build:lab` for a single HTML file at `site/index.html`. The interactive lab allows the artwork to make network requests, including when opened from disk. For unfamiliar material use a disposable browser with [independent network isolation](docs/design.md#trust-boundaries).
+
+## Take it for a spin through our collection
+
+After the [first audit](#first-audit), try this from the latest [source checkout](https://github.com/fistfulayen/artwork-viewer). The gallery harness was added after the RC2 archives.
+
+```sh
+npm run hedvigian -- --show andreas-gysin --limit 2 --cycles 2 --out ../first-listen
+```
+
+That’s two works, each loaded on its own, then twice around the queue using the actual Next button. Read `../first-listen/review.json` for the works that need a look. A work can play beautifully and still throw an error when you leave it.
+
+Want the whole thing? The first command lists the public exhibitions. The second runs **every appearance in every published show**, including repeats. Budget several hours or leave it overnight. You can interrupt it and repeat the same command with `--resume`.
+
+```sh
+npm run hedvigian -- --list
+npm run hedvigian -- --all --out ../long-play
+```
+
+These commands use [Hedvigian](https://www.hedvigian.com/) online. Playback executes third-party art. Use an isolated machine and check the [network permissions, report format and resume rules](docs/hedvigian.md) first. Keep reports out of Git. The repository ships no collection artwork.
 
 ## Bring your own work
 
